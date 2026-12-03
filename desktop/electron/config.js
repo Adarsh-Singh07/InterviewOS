@@ -7,7 +7,11 @@
  *   1. INTERVIEWOS_API_URL environment variable
  *   2. desktop-config.json in the Electron user data directory
  *   3. desktop-config.json next to the app (desktop/ during dev)
- *   4. http://localhost:8000
+ *   4. https://interviewos.adarshsingh.in (live Render demo)
+ *
+ * The default is the live demo so the packaged app works out of the box
+ * with no local backend. Local development still overrides it with the
+ * env var or a desktop-config.json pointing at http://localhost:8000.
  *
  * Note: the web frontend bakes VITE_API_URL / VITE_WS_URL in at build
  * time, so the value resolved here is passed to the renderer through the
@@ -20,7 +24,7 @@ const fs = require('fs');
 const path = require('path');
 const { loadSettings } = require('./settings');
 
-const DEFAULT_API_URL = 'http://localhost:8000';
+const DEFAULT_API_URL = 'https://interviewos.adarshsingh.in';
 const DEV_UI_URL = 'http://localhost:5173';
 
 function resolveApiUrl(app) {

@@ -130,7 +130,7 @@ The backend URL is resolved in this order:
    `~/Library/Application Support/InterviewOS/` on macOS,
    `%APPDATA%\InterviewOS\` on Windows)
 3. `desktop-config.json` next to the app (in `desktop/` during dev)
-4. Default: `http://localhost:8000`
+4. Default: `https://interviewos.adarshsingh.in` (live Render demo)
 
 The resolved URL (and the matching `ws://` / `wss://` websocket URL) is
 exposed to the renderer as `window.interviewos.config.apiUrl` /
@@ -158,8 +158,14 @@ the frontend's baked-in value wins for its own API calls; the bridge value
 is the desktop app's source of truth and is what the renderer should
 switch to.
 
-Never hardcode a guessed production backend URL: the Render URL is not in
-the repo, so always set it explicitly via the env var or config file.
+The packaged app defaults to the live Render demo
+(`https://interviewos.adarshsingh.in`) on both sides: `DEFAULT_API_URL` in
+`electron/config.js` and `npm run build:win`, which rebuilds the frontend
+with `VITE_API_URL=https://interviewos.adarshsingh.in` and
+`VITE_WS_URL=wss://interviewos.adarshsingh.in` before packaging the
+Windows NSIS installer and portable exe. Local development still
+overrides it with `INTERVIEWOS_API_URL` or a `desktop-config.json`
+pointing at `http://localhost:8000`.
 
 ## Global shortcuts (F19)
 
