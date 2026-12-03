@@ -26,3 +26,8 @@ class User(Base):
     
     # Models the user has access to
     allowed_models = Column(JSON, nullable=True)
+
+    # Phase 2 (F17): per-user preferences JSON (theme, model defaults,
+    # STT language/engine, auto-answer, stealth, shortcuts, webhook URL,
+    # agent-CLI flag, ...). Secrets are never stored here.
+    settings_json = Column(JSON, nullable=True)

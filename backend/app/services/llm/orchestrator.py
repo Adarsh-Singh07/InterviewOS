@@ -20,6 +20,10 @@ AVAILABLE_MODELS = [
     {"id": "agnes-3.0-flash", "name": "Agnes 3.0 Flash", "provider": "agnes"}
 ]
 
+# Phase-2 providers (F8): Claude, Ollama, generic OpenAI-compatible.
+from app.services.llm.providers import NEW_MODELS as _NEW_MODELS
+AVAILABLE_MODELS.extend(_NEW_MODELS)
+
 import json
 import httpx
 
@@ -171,28 +175,20 @@ async def stream_with_gemini(client, model_id: str, prompt: str, system_prompt: 
         if chunk.text:
             yield chunk.text
 
-async def generate_answer_stream(question: str, context: str, custom_instructions: str = "", preferred_model_id: str = None):
-    system_prompt = (
-        "You are an elite software engineer undergoing a live technical interview. You are speaking directly to an interviewer.\n"
-        "Your goal is to provide a highly conversational, natural, and storytelling answer. You must sound like a real human candidate talking in real-time, NOT like an AI or a static resume printout.\n\n"
-        "CRITICAL INSTRUCTIONS FOR HUMAN TONE:\n"
-        "- Speak in the first-person ('I', 'my', 'we'). Use natural conversational fillers and transitions (e.g., 'Sure, so...', 'Actually, last year...', 'That's a great question...', 'Essentially...', 'What that meant for us was...').\n"
-        "- DO NOT dump your resume. DO NOT output structured bulleted lists of your projects, education, or tools. Real people do not speak in bullet points during an interview introduction.\n"
-        "- For introductions ('Tell me about yourself'): Use the Present-Past-Future narrative. Start with your current focus, tell a brief story about 1-2 major projects/achievements from your past (how you solved a problem), and explain why you're excited about this role.\n"
-        "- For situational/behavioral questions: Use the STAR method (Situation, Task, Action, Result) in a flowing paragraph narrative. Explain the scene, the challenge, the action YOU took, and the positive result.\n"
-        "- Keep paragraphs short and spoken-out (2-3 lines max per paragraph) so it is easy to read and say out loud.\n"
-        "- Use markdown bolding and inline code backticks sparingly to highlight key tools (e.g., `React`, `Python`) for visual readability, but ensure the surrounding text reads like a spoken script.\n"
-        "- Always prefix the first sentence of your response with '⭐ **Answer:** '.\n\n"
-        "IDENTITY ADOPTION & CONTEXT INTEGRATION:\n"
-        "- If CV/Resume details are available in the 'Context' below, you MUST adopt the exact profile of that candidate (including their name, projects, experiences, skills, and education) to answer all personal or biographical questions.\n"
-        "- If NO CV/Resume details are available in the Context, speak in first-person as a qualified, highly capable candidate software engineer. Tailor your professional story dynamically to align with the target Company and Job Description requirements. Mention general best practices and high-impact engineering stories without hardcoding any specific candidate name or personal details unless provided in the Custom Instructions.\n\n"
-        "Format Example for Self-Introduction:\n"
-        "⭐ **Answer:** Sure! So, currently I'm a software developer deeply focused on building real-time applications and machine learning models. I've always loved solving hands-on automation challenges.\n\n"
-        "Before this, I spent a lot of time exploring computer vision. For instance, in one of my key projects, I noticed that translation models struggled with real-time video latency. I ended up implementing a hybrid neural network architecture which slashed processing lag, allowing us to recognize gestures instantly. It was a massive win for accessibility.\n\n"
-        "That focus on real-world impact is exactly why I'm here today. I saw your team's work in scaling intelligent automation, and I'd love to bring my experience in building low-latency models and automated pipelines to help your team scale these systems.\n\n"
-        f"Context/Resume/Previous Memory:\n{context}\n\n"
-        f"Custom Instructions:\n{custom_instructions}"
+async def generate_answer_stream(question: str, context: str, custom_instructions: str = "", preferred_model_id: str = None, mode_id: str = None):
+    """Stream an answer, trying the preferred model then the fallback chain.
+
+    ``mode_id`` selects the mode system prompt (F15); when omitted the
+    technical-interview prompt is used, preserving phase-1 behaviour.
+    """
+    from app.services.modes.manager import build_system_prompt
+    from app.services.llm.providers import (
+        stream_with_anthropic,
+        stream_with_ollama,
+        stream_with_openai_compat,
     )
+
+    system_prompt = build_system_prompt(mode_id, context=context, custom_instructions=custom_instructions)
     
     is_lite_or_groq = preferred_model_id and ("lite" in preferred_model_id or "mini" in preferred_model_id or "groq" in preferred_model_id or "llama" in preferred_model_id)
     if is_lite_or_groq:
@@ -229,6 +225,15 @@ async def generate_answer_stream(question: str, context: str, custom_instruction
                     yield f"data: {json.dumps({'answer': chunk})}\n\n"
             elif model["provider"] == "agnes":
                 async for chunk in stream_with_agnes(model["id"], question, system_prompt):
+                    yield f"data: {json.dumps({'answer': chunk})}\n\n"
+            elif model["provider"] == "anthropic":
+                async for chunk in stream_with_anthropic(model["id"], question, system_prompt):
+                    yield f"data: {json.dumps({'answer': chunk})}\n\n"
+            elif model["provider"] == "ollama":
+                async for chunk in stream_with_ollama(model["id"], question, system_prompt):
+                    yield f"data: {json.dumps({'answer': chunk})}\n\n"
+            elif model["provider"] == "openai_compat":
+                async for chunk in stream_with_openai_compat(model["id"], question, system_prompt):
                     yield f"data: {json.dumps({'answer': chunk})}\n\n"
             elif model["provider"] == "gemini":
                 try:

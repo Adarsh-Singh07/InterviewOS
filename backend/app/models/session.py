@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Table
+from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Table, JSON
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.core.database import Base
@@ -20,6 +20,11 @@ class InterviewSession(Base):
     job_description = Column(Text, nullable=True)
     custom_instructions = Column(Text, nullable=True)
     summary = Column(Text, nullable=True) # AI generated summary of the session
+    # Phase 2: behaviour mode id (see services/modes) and dedicated notes
+    # storage. meeting_notes holds structured JSON notes; summary keeps the
+    # prose summary so generating one no longer overwrites the other.
+    mode = Column(String, default="technical_interview", nullable=True)
+    meeting_notes = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     
     # Relationships

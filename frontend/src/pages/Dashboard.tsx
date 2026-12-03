@@ -1,9 +1,18 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { API_BASE_URL } from '../config';
+import ReactMarkdown from 'react-markdown';
 import Logo from '../components/Logo';
 import BrandWatermark from '../components/BrandWatermark';
+import ModePicker from '../components/ModePicker';
+import ProfilePanel from '../components/ProfilePanel';
+import DailyBriefCard from '../components/DailyBriefCard';
+import Onboarding, { ONBOARDING_KEY } from '../components/Onboarding';
+import ExportMenu from '../components/ExportMenu';
+import { fetchModes, type Mode } from '../lib/modes';
+import { loadLocalSettings } from '../lib/settings';
 
 interface DocumentConfig {
   id: number;
@@ -20,6 +29,44 @@ interface SessionConfig {
   summary?: string;
   created_at: string;
   attached_documents: { id: number; filename: string; file_type: string }[];
+}
+
+interface MeetingNotes {
+  summary?: string;
+  key_points?: string[];
+  decisions?: string[];
+  action_items?: string[];
+  risks?: ({ risk: string; owner?: string } | string)[];
+  owners?: Record<string, string>;
+  template?: string;
+}
+
+interface DossierCoverageRow {
+  requirement: string;
+  covered?: boolean | string;
+  evidence?: string;
+}
+
+interface CompanyDossier {
+  overview?: string;
+  products?: string[] | string;
+  tech_stack?: string[] | string;
+  interview_focus?: string[] | string;
+  jd_coverage?: DossierCoverageRow[];
+  salary_notes?: string;
+}
+
+interface ResearchSource {
+  title?: string;
+  url: string;
+}
+
+interface CompanyResearch {
+  company: string;
+  brief: string;
+  sources_label: string;
+  dossier?: CompanyDossier;
+  sources?: ResearchSource[];
 }
 
 export default function Dashboard() {
@@ -59,6 +106,35 @@ export default function Dashboard() {
   const [summaryModel, setSummaryModel] = useState('gpt-5.4-mini');
   const [availableModels, setAvailableModels] = useState<any[]>([]);
 
+  // Meeting Notes State
+  const [sessionNotes, setSessionNotes] = useState<MeetingNotes | null>(null);
+  const [isGeneratingNotes, setIsGeneratingNotes] = useState(false);
+  const [notesError, setNotesError] = useState('');
+
+  // Company Research State
+  const [researchCompany, setResearchCompany] = useState('');
+  const [researchResult, setResearchResult] = useState<CompanyResearch | null>(null);
+  const [isResearching, setIsResearching] = useState(false);
+  const [researchError, setResearchError] = useState('');
+
+  // Phase-2 state: modes, search, notepad, notes template, onboarding.
+  const { t } = useTranslation();
+  const [modes, setModes] = useState<Mode[]>([]);
+  const [selectedMode, setSelectedMode] = useState('technical-interview');
+  const [sessionSearch, setSessionSearch] = useState('');
+  const [serverSearchResults, setServerSearchResults] = useState<SessionConfig[] | null>(null);
+  const [notepadDraft, setNotepadDraft] = useState('');
+  const [notepadNote, setNotepadNote] = useState('');
+  const [notesTemplate, setNotesTemplate] = useState('interview');
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [showOnboarding, setShowOnboarding] = useState(() => {
+    try {
+      return !localStorage.getItem(ONBOARDING_KEY);
+    } catch {
+      return false;
+    }
+  });
+
   // Data States
   const [documents, setDocuments] = useState<DocumentConfig[]>([]);
   const [sessions, setSessions] = useState<SessionConfig[]>([]);
@@ -96,7 +172,30 @@ export default function Dashboard() {
 
   useEffect(() => {
     fetchData();
+    setWebhookUrl(loadLocalSettings().webhook_url);
+    void fetchModes(token).then(({ modes: list }) => setModes(list));
   }, [token]);
+
+  // Try the backend search endpoint for the query; when it is absent
+  // (404) the local filter below is used instead.
+  useEffect(() => {
+    const q = sessionSearch.trim();
+    if (q.length < 2) {
+      setServerSearchResults(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetch(`${API_BASE_URL}/api/v1/sessions/search?q=${encodeURIComponent(q)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (Array.isArray(data)) setServerSearchResults(data);
+        })
+        .catch(() => { /* local filter stands */ });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [sessionSearch, token]);
 
   const handleThemeToggle = () => {
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
@@ -179,7 +278,9 @@ export default function Dashboard() {
           company: sessionCompany,
           job_description: sessionJD,
           custom_instructions: customInstructions,
-          attached_doc_ids: attachedDocs
+          attached_doc_ids: attachedDocs,
+          mode: selectedMode,
+          mode_id: selectedMode
         })
       });
 
@@ -267,6 +368,14 @@ export default function Dashboard() {
     setSelectedSession(session);
     setIsTranscriptModalOpen(true);
     setSessionTranscript([]);
+    setSessionNotes(null);
+    setNotesError('');
+    setNotepadNote('');
+    try {
+      setNotepadDraft(localStorage.getItem(`interviewos.notepad.${session.id}`) || '');
+    } catch {
+      setNotepadDraft('');
+    }
     try {
       const res = await fetch(`${API_BASE_URL}/api/v1/sessions/${session.id}/transcript`, {
         headers: { 'Authorization': `Bearer ${token}` }
@@ -277,6 +386,158 @@ export default function Dashboard() {
       }
     } catch (e) {
       console.error(e);
+    }
+    // Load previously generated notes, if any (404 = none yet, not an error).
+    try {
+      const notesRes = await fetch(`${API_BASE_URL}/api/v1/sessions/${session.id}/notes`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (notesRes.ok) {
+        const notesData = await notesRes.json();
+        if (notesData && (notesData.summary || notesData.key_points || notesData.decisions || notesData.action_items)) {
+          setSessionNotes(notesData);
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const notesToMarkdown = (notes: MeetingNotes, company: string): string => {
+    const lines: string[] = [`# Meeting Notes — ${company}`, ''];
+    if (notes.summary) lines.push('## Summary', '', notes.summary, '');
+    if (notes.key_points?.length) lines.push('## Key Points', '', ...notes.key_points.map(p => `- ${p}`), '');
+    if (notes.decisions?.length) lines.push('## Decisions', '', ...notes.decisions.map(d => `- ${d}`), '');
+    if (notes.action_items?.length) lines.push('## Action Items', '', ...notes.action_items.map(a => `- [ ] ${a}`), '');
+    if (notes.risks?.length) {
+      lines.push('## Risks', '', ...notes.risks.map(r => {
+        const text = typeof r === 'string' ? r : r.risk;
+        const owner = typeof r === 'string' ? undefined : r.owner;
+        return `- ${text}${owner ? ` (owner: ${owner})` : ''}`;
+      }), '');
+    }
+    if (notes.owners && Object.keys(notes.owners).length) {
+      lines.push('## Owners', '', ...Object.entries(notes.owners).map(([item, owner]) => `- ${item}: ${owner}`), '');
+    }
+    return lines.join('\n');
+  };
+
+  const handleNotepadChange = (value: string) => {
+    setNotepadDraft(value);
+    if (!selectedSession) return;
+    try {
+      localStorage.setItem(`interviewos.notepad.${selectedSession.id}`, value);
+    } catch { /* ignore */ }
+    setNotepadNote('Draft saved on this device.');
+  };
+
+  const handleSaveNotepadToSession = async () => {
+    if (!selectedSession) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/sessions/${selectedSession.id}`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes_draft: notepadDraft }),
+      });
+      setNotepadNote(
+        res.ok
+          ? 'Notepad saved to the session.'
+          : 'Saved on this device only — the server does not store notepad drafts yet.',
+      );
+    } catch {
+      setNotepadNote('Saved on this device only — could not reach the server.');
+    }
+  };
+
+  const handleGenerateNotes = async () => {
+    if (!selectedSession) return;
+    setIsGeneratingNotes(true);
+    setNotesError('');
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/sessions/${selectedSession.id}/notes?template=${encodeURIComponent(notesTemplate)}`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setSessionNotes(data);
+      } else {
+        setNotesError(data.detail || 'Failed to generate notes. The notes endpoint may not be available yet.');
+      }
+    } catch (e) {
+      console.error(e);
+      setNotesError('Could not reach the server to generate notes.');
+    } finally {
+      setIsGeneratingNotes(false);
+    }
+  };
+
+  const handleCopyNotes = async () => {
+    if (!sessionNotes || !selectedSession) return;
+    try {
+      await navigator.clipboard.writeText(notesToMarkdown(sessionNotes, selectedSession.company));
+    } catch (e) {
+      console.error(e);
+      setNotesError('Could not copy notes to the clipboard.');
+    }
+  };
+
+  const handleDownloadNotes = () => {
+    if (!sessionNotes || !selectedSession) return;
+    const blob = new Blob([notesToMarkdown(sessionNotes, selectedSession.company)], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `meeting-notes-${selectedSession.company.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${selectedSession.id}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleResearchCompany = async () => {
+    const company = researchCompany.trim();
+    if (!company) {
+      setResearchError('Enter a company name first.');
+      return;
+    }
+    setIsResearching(true);
+    setResearchError('');
+    setResearchResult(null);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/stream/company-research`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ company_name: company, ...(summaryModel ? { model_id: summaryModel } : {}) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+      // The backend returns dossier fields at the top level; older shapes
+      // nest them under `dossier`. Accept both.
+      const dossier = data.dossier ?? (
+        (data.overview || data.products || data.tech_stack || data.interview_focus || data.jd_coverage || data.salary_notes)
+          ? {
+              overview: data.overview ?? '',
+              products: data.products ?? '',
+              tech_stack: data.tech_stack ?? '',
+              interview_focus: data.interview_focus ?? '',
+              jd_coverage: data.jd_coverage ?? [],
+              salary_notes: data.salary_notes ?? '',
+            }
+          : undefined
+      );
+      setResearchResult({
+        company: data.company || company,
+        brief: data.brief || '',
+        sources_label: data.sources_label || '',
+        dossier,
+        sources: Array.isArray(data.sources)
+          ? data.sources.map((s: { title?: string; url: string }) => ({ title: s.title, url: s.url }))
+          : undefined,
+      });
+    } catch (e) {
+      console.error(e);
+      setResearchError(e instanceof Error ? e.message : 'Company research failed.');
+    } finally {
+      setIsResearching(false);
     }
   };
 
@@ -303,6 +564,18 @@ export default function Dashboard() {
       setIsGeneratingSummary(false);
     }
   };
+
+  const filteredSessions = (() => {
+    if (serverSearchResults) return serverSearchResults;
+    const q = sessionSearch.trim().toLowerCase();
+    if (!q) return sessions;
+    return sessions.filter(
+      (s) =>
+        s.company.toLowerCase().includes(q) ||
+        s.job_description?.toLowerCase().includes(q) ||
+        s.summary?.toLowerCase().includes(q),
+    );
+  })();
 
   const resumes = documents.filter(d => d.file_type === 'resume');
   const regularDocs = documents.filter(d => d.file_type === 'document');
@@ -398,6 +671,7 @@ export default function Dashboard() {
             {user?.role === 'admin' && (
               <a href="/admin" className="block text-xs font-semibold text-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 mb-2 transition-colors">Admin Panel</a>
             )}
+            <a href="/settings" className="block text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white mb-2 transition-colors">{t('nav.settings')}</a>
             <button onClick={logout} className="w-full text-left text-xs font-semibold text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors">Logout</button>
           </div>
         </aside>
@@ -469,6 +743,136 @@ export default function Dashboard() {
                 </div>
 
               </div>
+
+              {/* Daily brief (F30) */}
+              <DailyBriefCard token={token} sessions={sessions} />
+
+              {/* Profile panel (F11) */}
+              <ProfilePanel token={token} />
+
+              {/* Company Research Card */}
+              <div className="p-7 rounded-3xl bg-white/70 dark:bg-[#0B0F19]/50 backdrop-blur-md border border-slate-200/60 dark:border-white/5 shadow-[0_8px_30px_rgb(0,0,0,0.02)] space-y-5">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-mono">Company Research</h4>
+                  <span className="text-[10px] font-mono bg-indigo-500/5 text-indigo-600 dark:text-indigo-400 px-2.5 py-1 rounded-md font-semibold border border-indigo-500/10">Model knowledge</span>
+                </div>
+                <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">Research a company before your interview — background, what they do, and likely interview focus.</p>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="text"
+                    value={researchCompany}
+                    onChange={e => setResearchCompany(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && handleResearchCompany()}
+                    placeholder="e.g. Google, Stripe..."
+                    className="flex-1 min-w-0 px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 placeholder-slate-400"
+                  />
+                  <button
+                    onClick={handleResearchCompany}
+                    disabled={isResearching}
+                    className="px-5 py-3 rounded-xl text-xs font-semibold bg-slate-950 text-white dark:bg-white dark:text-slate-950 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shrink-0"
+                  >
+                    {isResearching ? 'Researching…' : 'Research'}
+                  </button>
+                </div>
+                {researchError && (
+                  <p className="text-xs text-red-500 dark:text-red-400">{researchError}</p>
+                )}
+                {researchResult && (
+                  <div className="space-y-4 pt-2 border-t border-slate-200/60 dark:border-white/5">
+                    <h5 className="text-base font-semibold text-slate-900 dark:text-white pt-2">{researchResult.company}</h5>
+                    {researchResult.dossier ? (
+                      <div className="space-y-4 text-sm">
+                        {researchResult.dossier.overview && (
+                          <div>
+                            <h6 className="text-[10px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">Overview</h6>
+                            <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{researchResult.dossier.overview}</p>
+                          </div>
+                        )}
+                        {researchResult.dossier.products && (
+                          <div>
+                            <h6 className="text-[10px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">Products</h6>
+                            {Array.isArray(researchResult.dossier.products) ? (
+                              <ul className="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-300">{researchResult.dossier.products.map((p, i) => <li key={i}>{p}</li>)}</ul>
+                            ) : (
+                              <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{researchResult.dossier.products}</p>
+                            )}
+                          </div>
+                        )}
+                        {researchResult.dossier.tech_stack && (
+                          <div>
+                            <h6 className="text-[10px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">Tech stack</h6>
+                            <div className="flex flex-wrap gap-1.5">
+                              {(Array.isArray(researchResult.dossier.tech_stack) ? researchResult.dossier.tech_stack : [researchResult.dossier.tech_stack]).map((tech, i) => (
+                                <span key={i} className="text-[11px] font-mono bg-indigo-500/5 text-indigo-600 dark:text-indigo-400 px-2.5 py-1 rounded-md border border-indigo-500/10">{tech}</span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {researchResult.dossier.interview_focus && (
+                          <div>
+                            <h6 className="text-[10px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">Interview focus</h6>
+                            {Array.isArray(researchResult.dossier.interview_focus) ? (
+                              <ul className="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-300">{researchResult.dossier.interview_focus.map((f, i) => <li key={i}>{f}</li>)}</ul>
+                            ) : (
+                              <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{researchResult.dossier.interview_focus}</p>
+                            )}
+                          </div>
+                        )}
+                        {researchResult.dossier.jd_coverage && researchResult.dossier.jd_coverage.length > 0 && (
+                          <div>
+                            <h6 className="text-[10px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">JD coverage</h6>
+                            <table className="w-full text-left text-xs border-collapse">
+                              <thead>
+                                <tr className="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest border-b border-slate-200 dark:border-white/10">
+                                  <th className="py-2 pr-3">Requirement</th>
+                                  <th className="py-2 pr-3">Covered</th>
+                                  <th className="py-2">Evidence</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                                {researchResult.dossier.jd_coverage.map((row, i) => (
+                                  <tr key={i} className="text-slate-700 dark:text-slate-300">
+                                    <td className="py-2 pr-3 font-medium">{row.requirement}</td>
+                                    <td className="py-2 pr-3">{typeof row.covered === 'boolean' ? (row.covered ? 'Yes' : 'No') : (row.covered ?? '—')}</td>
+                                    <td className="py-2">{row.evidence ?? '—'}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                        {researchResult.dossier.salary_notes && (
+                          <div>
+                            <h6 className="text-[10px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">Salary notes</h6>
+                            <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{researchResult.dossier.salary_notes}</p>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="prose prose-slate dark:prose-invert prose-sm max-w-none text-slate-700 dark:text-slate-300">
+                        <ReactMarkdown>{researchResult.brief}</ReactMarkdown>
+                      </div>
+                    )}
+                    {researchResult.sources && researchResult.sources.length > 0 && (
+                      <div>
+                        <h6 className="text-[10px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">Sources</h6>
+                        <ul className="space-y-1">
+                          {researchResult.sources.map((s, i) => (
+                            <li key={i}>
+                              <a href={s.url} target="_blank" rel="noreferrer" className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline break-all">
+                                {s.title || s.url}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {researchResult.sources_label && (
+                      <p className="text-[11px] font-mono text-slate-400 dark:text-slate-500">{researchResult.sources_label}</p>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -488,10 +892,24 @@ export default function Dashboard() {
                 </button>
               </div>
 
-              {sessions.length === 0 ? (
+              <div className="flex items-center gap-3">
+                <input
+                  type="search"
+                  value={sessionSearch}
+                  onChange={(e) => setSessionSearch(e.target.value)}
+                  placeholder="Search sessions by company or text…"
+                  aria-label="Search sessions"
+                  className="flex-1 min-w-0 px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-[#0B0F19]/50 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 placeholder-slate-400"
+                />
+                {sessionSearch && (
+                  <span className="text-xs font-mono text-slate-400 shrink-0">{filteredSessions.length} match{filteredSessions.length === 1 ? '' : 'es'}</span>
+                )}
+              </div>
+
+              {filteredSessions.length === 0 ? (
                 <div className="p-16 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-3xl bg-white/50 dark:bg-[#0B0F19]/50 backdrop-blur-md text-slate-400 dark:text-slate-500">
                   <svg className="w-12 h-12 mx-auto mb-4 opacity-50 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                  <p className="font-semibold text-sm">No call sessions yet.</p>
+                  <p className="font-semibold text-sm">{sessionSearch ? 'No sessions match your search.' : 'No call sessions yet.'}</p>
                 </div>
               ) : (
                 <div className="bg-white/70 dark:bg-[#0B0F19]/50 backdrop-blur-md rounded-3xl border border-slate-200/60 dark:border-white/5 overflow-hidden shadow-[0_8px_30px_rgb(0,0,0,0.01)] transition-all">
@@ -505,7 +923,7 @@ export default function Dashboard() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                      {sessions.map(s => (
+                      {filteredSessions.map(s => (
                         <tr key={s.id} className="hover:bg-slate-100/30 dark:hover:bg-white/5 transition-colors">
                           <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">{s.company}</td>
                           <td className="px-6 py-4 text-xs font-mono text-slate-400 dark:text-slate-500">{new Date(s.created_at).toLocaleDateString()}</td>
@@ -691,6 +1109,15 @@ export default function Dashboard() {
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all placeholder-slate-400"
                 />
               </div>
+
+              {/* Mode picker (F15) */}
+              <ModePicker
+                modes={modes}
+                value={selectedMode}
+                onChange={setSelectedMode}
+                token={token}
+                onModesChange={setModes}
+              />
 
               {/* Attach CVs & Docs Multi-select */}
               <div className="space-y-2">
@@ -941,6 +1368,133 @@ export default function Dashboard() {
 
             </div>
 
+            {/* Notes */}
+            <div className="space-y-4 pt-4 border-t border-slate-200/60 dark:border-white/5">
+              <div className="flex items-center justify-between flex-wrap gap-3">
+                <h4 className="text-[10px] font-bold font-mono text-slate-400 dark:text-slate-500 uppercase tracking-widest font-semibold">Notes</h4>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <label className="flex items-center gap-2 text-[10px] font-bold font-mono text-slate-400 uppercase tracking-wider">
+                    Template
+                    <select
+                      value={notesTemplate}
+                      onChange={(e) => setNotesTemplate(e.target.value)}
+                      aria-label="Notes template"
+                      className="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs normal-case tracking-normal font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                    >
+                      <option value="interview">Interview</option>
+                      <option value="meeting">Meeting</option>
+                      <option value="lecture">Lecture</option>
+                    </select>
+                  </label>
+                  {sessionNotes && (
+                    <ExportMenu
+                      notes={sessionNotes}
+                      markdown={notesToMarkdown(sessionNotes, selectedSession.company)}
+                      company={selectedSession.company}
+                      webhookUrl={webhookUrl}
+                      onCopy={handleCopyNotes}
+                      onDownload={handleDownloadNotes}
+                    />
+                  )}
+                  <button
+                    onClick={handleGenerateNotes}
+                    disabled={isGeneratingNotes || sessionTranscript.length === 0}
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                  >
+                    {isGeneratingNotes ? 'Generating…' : sessionNotes ? 'Regenerate notes' : 'Generate notes'}
+                  </button>
+                </div>
+              </div>
+              {notesError && (
+                <p className="text-xs text-red-500 dark:text-red-400">{notesError}</p>
+              )}
+              {sessionNotes ? (
+                <div className="space-y-4 text-xs leading-relaxed">
+                  {sessionNotes.summary && (
+                    <div>
+                      <h5 className="text-[9px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">Summary</h5>
+                      <p className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{sessionNotes.summary}</p>
+                    </div>
+                  )}
+                  {sessionNotes.key_points && sessionNotes.key_points.length > 0 && (
+                    <div>
+                      <h5 className="text-[9px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">Key Points</h5>
+                      <ul className="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-300">
+                        {sessionNotes.key_points.map((p, i) => <li key={i}>{p}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {sessionNotes.decisions && sessionNotes.decisions.length > 0 && (
+                    <div>
+                      <h5 className="text-[9px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">Decisions</h5>
+                      <ul className="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-300">
+                        {sessionNotes.decisions.map((d, i) => <li key={i}>{d}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {sessionNotes.action_items && sessionNotes.action_items.length > 0 && (
+                    <div>
+                      <h5 className="text-[9px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">Action Items</h5>
+                      <ul className="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-300">
+                        {sessionNotes.action_items.map((a, i) => <li key={i}>{a}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {sessionNotes.risks && sessionNotes.risks.length > 0 && (
+                    <div>
+                      <h5 className="text-[9px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">Risks</h5>
+                      <ul className="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-300">
+                        {sessionNotes.risks.map((r, i) => (
+                          <li key={i}>
+                            {typeof r === 'string' ? r : r.risk}
+                            {typeof r !== 'string' && r.owner && (
+                              <span className="text-slate-400 dark:text-slate-500"> — owner: {r.owner}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {sessionNotes.owners && Object.keys(sessionNotes.owners).length > 0 && (
+                    <div>
+                      <h5 className="text-[9px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">Owners</h5>
+                      <ul className="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-300">
+                        {Object.entries(sessionNotes.owners).map(([item, owner]) => (
+                          <li key={item}>{item}: <span className="font-semibold">{owner}</span></li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-400 dark:text-slate-500 italic">No notes yet. Generate structured notes from this session&apos;s transcript.</p>
+              )}
+            </div>
+
+            {/* Per-session notepad (F33): draft lives in localStorage per session id */}
+            <div className="space-y-3 pt-4 border-t border-slate-200/60 dark:border-white/5">
+              <div className="flex items-center justify-between flex-wrap gap-3">
+                <h4 className="text-[10px] font-bold font-mono text-slate-400 dark:text-slate-500 uppercase tracking-widest font-semibold">Notepad</h4>
+                <button
+                  onClick={() => void handleSaveNotepadToSession()}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors"
+                >
+                  Save to session
+                </button>
+              </div>
+              <textarea
+                value={notepadDraft}
+                onChange={(e) => handleNotepadChange(e.target.value)}
+                placeholder="Jot down thoughts during or after the call…"
+                rows={4}
+                aria-label="Session notepad"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 placeholder-slate-400"
+              />
+              <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                {notepadNote || 'Drafts are saved on this device automatically, per session.'}
+              </p>
+            </div>
+
             <div className="flex items-center justify-end space-x-3 pt-2 border-t border-slate-200/60 dark:border-white/5">
               <button 
                 onClick={() => setIsTranscriptModalOpen(false)}
@@ -953,6 +1507,7 @@ export default function Dashboard() {
         </div>
       )}
 
+      {showOnboarding && <Onboarding onDone={() => setShowOnboarding(false)} />}
     </div>
   );
 }

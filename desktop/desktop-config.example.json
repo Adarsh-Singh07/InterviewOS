@@ -1,0 +1,38 @@
+{
+  "apiUrl": "https://your-interviewos-backend.example.com",
+  "dictation": {
+    "autoPaste": false,
+    "enabled": false
+  },
+  "loginItem": {
+    "openAtLogin": false
+  },
+  "meetingDetection": {
+    "autoStartListening": false,
+    "enabled": true,
+    "pollIntervalMs": 5000
+  },
+  "mirrorGuard": {
+    "enabled": true,
+    "mode": "warn"
+  },
+  "phoneMirror": {
+    "enabled": false,
+    "port": 8931
+  },
+  "shortcuts": {
+    "cancel-stop": "CommandOrControl+Alt+X",
+    "capture-screen": "CommandOrControl+Alt+S",
+    "focus-ask": "CommandOrControl+Alt+A",
+    "toggle-dictation": "CommandOrControl+Alt+D",
+    "toggle-visibility": "CommandOrControl+Alt+I"
+  },
+  "stealth": {
+    "hideDock": true,
+    "hideTray": true,
+    "undetectable": true
+  },
+  "systemAudio": {
+    "enabled": true
+  }
+}

@@ -83,3 +83,5 @@ watchfiles==1.2.0
 websockets==16.0
 yarl==1.24.2
 loguru==0.7.3
+fastembed==0.7.3
+faster-whisper==1.2.1
