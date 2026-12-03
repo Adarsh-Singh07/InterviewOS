@@ -1,0 +1,31 @@
+{
+  "build": {
+    "appId": "com.interviewos.desktop",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "frontend-dist/**/*",
+      "package.json"
+    ],
+    "productName": "InterviewOS"
+  },
+  "description": "InterviewOS desktop app: a frameless, always-on-top overlay window for the InterviewOS web copilot.",
+  "devDependencies": {
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0"
+  },
+  "main": "electron/main.js",
+  "name": "interviewos-desktop",
+  "private": true,
+  "scripts": {
+    "build": "npm run build:frontend && rm -rf frontend-dist && cp -r ../frontend/dist frontend-dist && electron-builder",
+    "build:frontend": "npm run build --prefix ../frontend",
+    "dev": "electron .",
+    "pack": "electron-builder --dir",
+    "start": "electron ."
+  },
+  "version": "0.1.0"
+}

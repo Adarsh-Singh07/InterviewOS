@@ -1,0 +1,6 @@
+# Desktop app (Electron) — generated / local only
+node_modules/
+package-lock.json
+release/
+frontend-dist/
+desktop-config.json

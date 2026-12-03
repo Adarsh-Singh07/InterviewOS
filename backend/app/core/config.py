@@ -23,6 +23,29 @@ class Settings(BaseSettings):
     GEMINI_API_KEY_2: Optional[str] = None
     OPENAI_API_KEY: Optional[str] = None
     AGNES_API_KEY: Optional[str] = None
+    # Optional GitHub personal access token. Without it, only public repos
+    # are indexed and the unauthenticated rate limit (60 req/hour) applies.
+    # With it, the rate limit rises and private repos the token can see
+    # become indexable.
+    GITHUB_TOKEN: Optional[str] = None
+
+    # Phase-2 providers (F8)
+    ANTHROPIC_API_KEY: Optional[str] = None
+    OLLAMA_BASE_URL: str = "http://localhost:11434"
+    OPENAI_COMPAT_BASE_URL: Optional[str] = None
+    OPENAI_COMPAT_API_KEY: Optional[str] = None
+    OPENAI_COMPAT_MODEL: str = "default"
+
+    # Web search (F31)
+    TAVILY_API_KEY: Optional[str] = None
+
+    # Google Calendar / Gmail OAuth (F25, F24). Absent = disabled.
+    GOOGLE_CALENDAR_CLIENT_ID: Optional[str] = None
+    GOOGLE_CALENDAR_CLIENT_SECRET: Optional[str] = None
+    GOOGLE_OAUTH_REDIRECT_URI: Optional[str] = None
+
+    # Local model management (F37): warm up embedding + STT models at startup.
+    MODEL_WARMUP_ENABLED: bool = False
     
     class Config:
         import os

@@ -13,6 +13,11 @@ from app.api.admin import router as admin_router
 from app.api.documents import router as documents_router
 from app.api.stream import router as stream_router
 from app.api.sessions import router as sessions_router
+from app.api.settings import router as settings_router
+from app.api.modes import router as modes_router
+from app.api.profile import router as profile_router
+from app.api.calendar import router as calendar_router
+from app.api.outputs import router as outputs_router
 from app.core.logging import setup_logging
 
 def bootstrap_admin():
@@ -87,6 +92,66 @@ def init_additional_db_structures():
             db.execute(text(create_query))
             db.commit()
             logger.info("Created session_messages table")
+
+        # Phase 2 columns/tables (init pattern: ALTER if missing, never
+        # Alembic migrations in this codebase).
+        is_postgres = "postgresql" in settings.DATABASE_URL
+        json_type = "JSONB" if is_postgres else "JSON"
+
+        def _ensure_column(table: str, column: str, col_type: str):
+            try:
+                db.execute(text(f"SELECT {column} FROM {table} LIMIT 1"))
+            except Exception:
+                db.rollback()
+                db.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {col_type}"))
+                db.commit()
+                logger.info(f"Added {column} column to {table} table")
+
+        _ensure_column("users", "settings_json", f"{json_type} NULL")
+        _ensure_column("interview_sessions", "mode", "VARCHAR(50) NULL")
+        _ensure_column("interview_sessions", "meeting_notes", "TEXT NULL")
+
+        # custom_modes table (F15)
+        try:
+            db.execute(text("SELECT id FROM custom_modes LIMIT 1"))
+        except Exception:
+            db.rollback()
+            id_type = "SERIAL PRIMARY KEY" if is_postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
+            time_type = "TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP" if is_postgres else "DATETIME DEFAULT CURRENT_TIMESTAMP"
+            db.execute(text(f"""
+            CREATE TABLE custom_modes (
+                id {id_type},
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                name VARCHAR(255) NOT NULL,
+                system_prompt TEXT NOT NULL,
+                grounding_notes TEXT NULL,
+                voice VARCHAR(100) NULL,
+                silence_text TEXT NULL,
+                created_at {time_type}
+            );
+            """))
+            db.commit()
+            logger.info("Created custom_modes table")
+
+        # calendar_tokens table (F25/F24): encrypted OAuth tokens only.
+        try:
+            db.execute(text("SELECT id FROM calendar_tokens LIMIT 1"))
+        except Exception:
+            db.rollback()
+            id_type = "SERIAL PRIMARY KEY" if is_postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
+            time_type = "TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP" if is_postgres else "DATETIME DEFAULT CURRENT_TIMESTAMP"
+            db.execute(text(f"""
+            CREATE TABLE calendar_tokens (
+                id {id_type},
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                provider VARCHAR(50) NOT NULL DEFAULT 'google',
+                encrypted_token TEXT NOT NULL,
+                created_at {time_type},
+                updated_at {time_type}
+            );
+            """))
+            db.commit()
+            logger.info("Created calendar_tokens table")
     except Exception as e:
         logger.error(f"Error initializing additional DB structures: {e}")
         db.rollback()
@@ -100,6 +165,13 @@ async def lifespan(app: FastAPI):
     # Base.metadata.create_all(bind=engine) # Removed to prevent PgBouncer transaction-mode hangs
     init_additional_db_structures()
     bootstrap_admin()
+    # F37: optional model warm-up (embedding + fallback STT) on startup.
+    if settings.MODEL_WARMUP_ENABLED:
+        try:
+            from app.services.models.catalog import warmup
+            logger.info(f"Model warm-up: {warmup()}")
+        except Exception as e:
+            logger.warning(f"Model warm-up failed (non-fatal): {e}")
     yield
     logger.info("Shutting down AI Copilot backend...")
 
@@ -133,6 +205,11 @@ app.include_router(admin_router, prefix=f"{settings.API_V1_STR}/admin", tags=["a
 app.include_router(documents_router, prefix=f"{settings.API_V1_STR}/documents", tags=["documents"])
 app.include_router(stream_router, prefix=f"{settings.API_V1_STR}/stream", tags=["stream"])
 app.include_router(sessions_router, prefix=f"{settings.API_V1_STR}/sessions", tags=["sessions"])
+app.include_router(settings_router, prefix=f"{settings.API_V1_STR}/settings", tags=["settings"])
+app.include_router(modes_router, prefix=f"{settings.API_V1_STR}/modes", tags=["modes"])
+app.include_router(profile_router, prefix=f"{settings.API_V1_STR}/profile", tags=["profile"])
+app.include_router(calendar_router, prefix=f"{settings.API_V1_STR}/calendar", tags=["calendar"])
+app.include_router(outputs_router, prefix=f"{settings.API_V1_STR}", tags=["outputs"])
 
 @app.get("/")
 def root():
