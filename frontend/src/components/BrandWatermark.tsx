@@ -13,8 +13,7 @@ interface BrandWatermarkProps {
 /**
  * Full-page centred brand watermark — 80% of the viewport, behind all content.
  * Logo.png is a transparent PNG so it floats cleanly over any background color.
- * Glass/frosted-glass content cards naturally obscure it via their backdrop-blur
- * giving the "content dims the watermark" premium effect automatically.
+ * Content panels sit above it, so the mark reads as a quiet backdrop.
  *
  * On the Copilot page the parent passes a lower opacity multiplier when an
  * answer is generating/displayed, creating an intentional dynamic fade.

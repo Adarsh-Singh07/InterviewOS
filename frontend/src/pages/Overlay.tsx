@@ -42,14 +42,14 @@ export default function Overlay() {
   if (sessionId) return null;
 
   return (
-    <div className="min-h-screen bg-[#060814] text-white font-sans p-4">
+    <div className="min-h-screen bg-[#0A0A0A] text-white font-sans p-4">
       <MeetingBanner
         title="Overlay — pick a session"
         isRecording={false}
         onStartStop={() => navigate('/dashboard')}
       />
       <div className="max-w-md mx-auto mt-6 space-y-4">
-        <h1 className="text-xl font-serif">Compact overlay</h1>
+        <h1 className="text-xl font-display">Compact overlay</h1>
         <p className="text-sm text-slate-400 leading-relaxed">
           The overlay shows just the live transcript and the latest answer, with Listen and Answer controls.
           Pick a session to open it in overlay mode.

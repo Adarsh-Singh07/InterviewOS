@@ -18,7 +18,8 @@ desktop/
     config.js                   # backend + UI URL resolution (env, desktop-config.json, default)
     settings.js                 # desktop-config.json store: defaults, merge, save (F1/F18/F19/F23/F27/F28)
     window.js                   # frameless always-on-top overlay window
-    stealth.js                  # undetectable toggle, Dock hiding, protection re-apply (F1)
+    stealth.js                  # undetectable toggle, Dock hiding, tray icon lifecycle, protection re-apply (F1)
+    trayIcon.js                 # generated 16x16 tray-icon PNG (no asset file) (F1)
     shortcuts.js                # settings-driven global shortcut table (F19)
     capture.js                  # screen capture + backend vision POST (F13)
     systemAudio.js              # loopback source listing (capture runs in preload) (F4)
@@ -108,7 +109,7 @@ Sections (see `desktop-config.example.json` for the full file):
 | `apiUrl` | Backend URL override (env var `INTERVIEWOS_API_URL` still wins) |
 | `stealth` | `undetectable`, `hideDock` (macOS), `hideTray` (Windows) — F1 |
 | `shortcuts` | Action → accelerator table — F19 |
-| `dictation` | `enabled`, `autoPaste` (reserved, see F27) |
+| `dictation` | `enabled`, `autoPaste` (paste into the focused app — F27) |
 | `meetingDetection` | `enabled`, `pollIntervalMs`, `autoStartListening` (default off) — F23 |
 | `phoneMirror` | `enabled` (default off), `port` (default 8931) — F28 |
 | `mirrorGuard` | `enabled`, `mode` (`warn` default, or `hide`) — F2 |
@@ -129,7 +130,7 @@ The backend URL is resolved in this order:
    `~/Library/Application Support/InterviewOS/` on macOS,
    `%APPDATA%\InterviewOS\` on Windows)
 3. `desktop-config.json` next to the app (in `desktop/` during dev)
-4. Default: `http://localhost:8000`
+4. Default: `https://interviewos.adarshsingh.in` (live Render demo)
 
 The resolved URL (and the matching `ws://` / `wss://` websocket URL) is
 exposed to the renderer as `window.interviewos.config.apiUrl` /
@@ -157,8 +158,14 @@ the frontend's baked-in value wins for its own API calls; the bridge value
 is the desktop app's source of truth and is what the renderer should
 switch to.
 
-Never hardcode a guessed production backend URL: the Render URL is not in
-the repo, so always set it explicitly via the env var or config file.
+The packaged app defaults to the live Render demo
+(`https://interviewos.adarshsingh.in`) on both sides: `DEFAULT_API_URL` in
+`electron/config.js` and `npm run build:win`, which rebuilds the frontend
+with `VITE_API_URL=https://interviewos.adarshsingh.in` and
+`VITE_WS_URL=wss://interviewos.adarshsingh.in` before packaging the
+Windows NSIS installer and portable exe. Local development still
+overrides it with `INTERVIEWOS_API_URL` or a `desktop-config.json`
+pointing at `http://localhost:8000`.
 
 ## Global shortcuts (F19)
 
@@ -228,9 +235,14 @@ window.interviewos.stealth.onChanged((stealth) => { /* update UI */ });
 Every change broadcasts `desktop:undetectable-changed` to all windows
 so the renderer can reflect the state. While undetectable is on,
 macOS also hides the Dock icon (`app.dock.hide()` / `show()` on
-toggle). On Windows there is no tray icon to hide — this app creates
-none — so `stealth.hideTray` is accepted and stored for a future tray
-icon, and today the taskbar hiding is covered by `setSkipTaskbar(true)`.
+toggle). On Windows the taskbar entry is skipped via
+`setSkipTaskbar(true)`, and the tray icon exists only when
+`stealth.hideTray` is false: with the default (`true`) the app creates
+no tray icon at all, and flipping the flag creates/destroys the icon
+live (Show/Hide + Quit menu, generated icon — no asset file). There is
+no Electron API to hide another app's tray icons, and destroying the
+app's own `Tray` instance is the only way to hide one, so owning the
+icon's existence is the complete implementation.
 
 **Limits — read this before relying on it:**
 
@@ -339,11 +351,19 @@ web Copilot's capture button can call
   exist yet (or the backend is unreachable) the POST fails gracefully:
   the capture still succeeds, the thumbnail is still returned, and
   the vision error is reported in `result.vision` instead of throwing.
-- This is a **full-screen capture of the primary display**.
-  Selective-crop capture (drag to select a region) is a later
-  increment — the follow-up is a transparent overlay window with
-  drag-to-select in the renderer, then the same vision POST with crop
-  coordinates.
+- **Window capture:** `listWindows()` (IPC
+  `desktop:capture-list-windows`) lists open windows; pass a window's
+  `id` as `sourceId` to `captureScreen` to capture that window instead
+  of the primary screen. `result.sourceKind` reports `'screen'` or
+  `'window'`. Window capture needs the same Screen Recording
+  permission on macOS; on some Linux compositors window thumbnails
+  may come back empty, in which case capture returns `ok: false`
+  with a clear error instead of a blank image.
+- **Region crop:** pass `region: { x, y, width, height }` (in
+  captured-image pixels — scale from the thumbnail you displayed) to
+  crop the capture; out-of-bounds values are clamped and a region
+  with no overlap fails with a clear error. `result.region` reports
+  the crop actually applied.
 - Screen Recording permission is required on macOS (same as system
   audio above).
 
@@ -365,9 +385,22 @@ whole buffer to the clipboard on every append, so the clipboard always
 holds the full dictated text so far. `clear()` resets the buffer;
 disabling dictation also clears it.
 
-**`autoPaste` is stored but does not type into the foreground app:**
-typing into another app needs a native key sender, which this app
-deliberately does not ship. Clipboard + manual paste is the mechanism.
+**`autoPaste` is implemented:** when `dictation.autoPaste` is true
+(set it in `desktop-config.json` or via
+`window.interviewos.dictation.setAutoPaste(true)`), every clipboard
+write is followed by a simulated paste keystroke in the currently
+focused app — `osascript` + System Events on macOS, PowerShell
+`SendKeys` on Windows, `xdotool key ctrl+v` on Linux — so the text
+lands without a manual Ctrl/Cmd+V. Limits, stated honestly: the paste
+goes to whichever app has keyboard focus, so focus the target app
+first (if the overlay itself is focused, the text lands in the
+overlay's input); macOS needs Accessibility permission for the app,
+Linux needs xdotool installed, and some elevated/secure-input windows
+ignore synthetic keys. A failed paste never fails the append — the
+clipboard text is still there for a manual paste, and the failure is
+reported in the append result and via
+`window.interviewos.dictation.getAutoPaste()` (`lastPaste`).
+`pasteNow()` pastes the clipboard once on demand.
 
 ## Meeting detection (F23)
 
@@ -415,7 +448,15 @@ const { pairingUrl, qrSvg } = await window.interviewos.phoneMirror.getPairing();
   code is generated by a dependency-free encoder
   (`electron/qr.js`, byte mode, EC level L, versions 1–5 — verified
   against a reference encoder and decoded with OpenCV). The phone
-  page requires the token on every request.
+  page requires the token on every request (compared in constant
+  time). The LAN IP is the first *non-virtual* interface address —
+  Docker / VPN / VM interfaces are skipped when a real LAN interface
+  exists, so the QR no longer encodes an address the phone cannot
+  reach; `getState()` also reports `lanReachable` and the candidate
+  addresses, and is false (localhost URL) when no LAN address exists
+  at all — the UI should warn instead of showing a QR that can never
+  scan. Enabling/disabling the mirror or changing its port over IPC
+  takes effect immediately, without a restart.
 - **Phone page:** shows the latest answer text (the renderer pushes
   it via `window.interviewos.phoneMirror.setLatestAnswer(text,
   sessionId)`), polls `/api/state` every 2 s, and has a button to
@@ -436,16 +477,27 @@ mirror clears. A manual Toggle Visibility press always wins over the
 guard.
 
 Detection is a heuristic over Electron's `screen` module: two displays
-reporting identical bounds (same position and size) are very likely
-the same image shown twice — the classic projector / TV mirror setup.
+reporting identical bounds (same position and size) *and the same
+scale factor* are very likely the same image shown twice — the classic
+projector / TV mirror setup. The scale-factor check avoids flagging
+two displays that share geometry but run at different DPI. A display
+that matches on both can still be a genuine separate display (stacked
+virtual displays, some docking stations), so a detection is a warning,
+never proof. In `hide` mode the overlay is hidden while the mirror is
+seen and re-shown when it clears (and disabling the guard while hidden
+restores the overlay too); a manual Toggle Visibility press always
+wins over the guard. A `screen` listing error never reports "not
+mirrored" — the previous state stands and the error is surfaced in
+the guard state. Starting/stopping the guard no longer leaks its
+`screen` event listeners.
 
 **Limits, stated honestly:** Electron exposes no mirror flag, so a
 mirror the OS reports as two distinct displays with different bounds
 will NOT be detected, and two genuinely separate displays that happen
-to share bounds can false-positive. This is a warning aid, not a
-guarantee. Foreign-window capture exclusion is NOT attempted: no
-Electron API covers it, and native modules are forbidden — that half
-of F2 is a permanent gap.
+to share bounds *and* scale factor can false-positive. This is a
+warning aid, not a guarantee. Foreign-window capture exclusion is NOT
+attempted: no Electron API covers it, and native modules are
+forbidden — that half of F2 is a permanent gap.
 
 ## Open at login (F18)
 

@@ -156,8 +156,13 @@ async def auto_answer_decide(
     current_user: UserModel = Depends(get_current_active_user),
 ):
     """Auto Answer decider (F9). Returns {should_answer, question_text,
-    confidence, reason}. The frontend's silence trigger + cooldown stay
-    as the rate limiter; this endpoint only adds the decision."""
+    confidence, reason}. Gates on three things: the question heuristic,
+    a per-session cooldown (default 8 s, from settings), and a
+    new-content fingerprint of the answered question — the same question
+    is never answered twice in one session, even after the cooldown.
+    The frontend's silence trigger + its own cooldown/fingerprint stay
+    as a second layer; this endpoint is the server-side gate for any
+    client that calls it."""
     from app.services.auto_answer.decider import decide
     from app.services.settings_store import get_settings
 
@@ -195,8 +200,17 @@ async def vision_answer(
     try:
         result = await answer_image(image_bytes, question=data.question)
     except ValueError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=_vision_error_status(e), detail=str(e))
     return result
+
+
+def _vision_error_status(exc: ValueError) -> int:
+    """Map a vision failure to HTTP status: no provider configured is a
+    server-side 503; anything else (undecodable image, bad URL, provider
+    call rejected the image) is a client-side 400."""
+    if "No vision provider available" in str(exc):
+        return 503
+    return 400
 
 
 @router.post("/screenshot")
@@ -209,16 +223,21 @@ async def screenshot_answer(
     """Screen understanding via multipart upload (F13): same pipeline as
     /vision, for clients that POST an image file instead of base64 JSON.
     Accepts the frontend capture flow's FormData (image + session_id).
+    Uploads over the 8 MB image limit are rejected before decoding.
     No image is stored on disk."""
-    from app.services.vision.vision import answer_image
+    from app.services.vision.vision import MAX_IMAGE_BYTES, answer_image
 
-    image_bytes = await image.read()
+    if image.content_type and not image.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="upload must be an image file")
+    image_bytes = await image.read(MAX_IMAGE_BYTES + 1)
     if not image_bytes:
         raise HTTPException(status_code=400, detail="empty image upload")
+    if len(image_bytes) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=400, detail="image exceeds 8 MB limit")
     try:
         result = await answer_image(image_bytes, question=question)
     except ValueError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=_vision_error_status(e), detail=str(e))
     if session_id is not None:
         result = {**result, "session_id": session_id}
     return result
@@ -469,6 +488,23 @@ async def manual_generate_answer(
             attached_doc_ids = [d.id for d in session.attached_documents]
             if hasattr(session, 'custom_instructions') and session.custom_instructions:
                 custom_instructions = session.custom_instructions + "\n" + custom_instructions
+            # F26: append the instructions of the session's attached
+            # named skills, so a reusable skill behaves like extra
+            # custom instructions for this session only.
+            skill_ids = getattr(session, 'skill_ids', None) or []
+            if skill_ids:
+                from app.models.skill import Skill as SkillModel
+                from app.services.skills.skills import render_skills_text
+                skill_rows = db.query(SkillModel).filter(
+                    SkillModel.user_id == user_id,
+                    SkillModel.id.in_(skill_ids),
+                ).all()
+                skills_text = render_skills_text(skill_rows)
+                if skills_text:
+                    custom_instructions = (
+                        (custom_instructions + "\n\n" if custom_instructions else "")
+                        + "Active named skills:\n" + skills_text
+                    )
             session_mode = getattr(session, 'mode', None)
             if session_mode and not active_mode_id:
                 active_mode_id = session_mode
@@ -535,6 +571,10 @@ async def manual_generate_answer(
         
         # Save the interaction to memory with session_id
         if full_answer:
+            # F5: strip any residual markdown first, so what is stored and
+            # shown (overlay, phone mirror, history) is clean plain text.
+            from app.services.answer.validators import sanitize_answer
+            full_answer = sanitize_answer(full_answer)
             # F5: validate the finished answer (issues are logged, not fatal).
             from app.services.answer.validators import validate_answer
             validation = validate_answer(full_answer)
@@ -591,3 +631,22 @@ async def clear_memory(
     except Exception as e:
         print(f"Error clearing memory: {e}")
         raise HTTPException(status_code=400, detail=f"Failed to clear memory: {str(e)}")
+
+
+@router.delete("/memory/dummy-vectors")
+async def purge_dummy_vectors_endpoint(
+    current_user: UserModel = Depends(get_current_active_user),
+):
+    """Delete knowledge-base points stored under the old dummy constant
+    vector (F7). Before the fix, every chunk ingested while the embedding
+    model was unavailable was stored as [0.1] * 384, which poisons vector
+    search. This removes exactly those points; real embeddings never
+    equal the constant. Scoped to the whole collection because dummy
+    points carry no usable signal for any user."""
+    from app.services.memory.qdrant_client import purge_dummy_vectors
+
+    try:
+        deleted = await asyncio.to_thread(purge_dummy_vectors)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed to purge dummy vectors: {e}")
+    return {"status": "success", "deleted": deleted}

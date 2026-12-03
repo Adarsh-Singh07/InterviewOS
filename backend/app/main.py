@@ -15,6 +15,8 @@ from app.api.stream import router as stream_router
 from app.api.sessions import router as sessions_router
 from app.api.settings import router as settings_router
 from app.api.modes import router as modes_router
+from app.api.skills import router as skills_router
+from app.api.extensions import router as extensions_router
 from app.api.profile import router as profile_router
 from app.api.calendar import router as calendar_router
 from app.api.outputs import router as outputs_router
@@ -110,6 +112,50 @@ def init_additional_db_structures():
         _ensure_column("users", "settings_json", f"{json_type} NULL")
         _ensure_column("interview_sessions", "mode", "VARCHAR(50) NULL")
         _ensure_column("interview_sessions", "meeting_notes", "TEXT NULL")
+        _ensure_column("interview_sessions", "skill_ids", f"{json_type} NULL")
+
+        # skills table (F26)
+        try:
+            db.execute(text("SELECT id FROM skills LIMIT 1"))
+        except Exception:
+            db.rollback()
+            id_type = "SERIAL PRIMARY KEY" if is_postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
+            time_type = "TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP" if is_postgres else "DATETIME DEFAULT CURRENT_TIMESTAMP"
+            db.execute(text(f"""
+            CREATE TABLE skills (
+                id {id_type},
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                name VARCHAR(100) NOT NULL,
+                description TEXT NULL,
+                instructions TEXT NOT NULL,
+                created_at {time_type}
+            );
+            """))
+            db.commit()
+            logger.info("Created skills table")
+
+        # extensions table (F35)
+        try:
+            db.execute(text("SELECT id FROM extensions LIMIT 1"))
+        except Exception:
+            db.rollback()
+            id_type = "SERIAL PRIMARY KEY" if is_postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
+            time_type = "TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP" if is_postgres else "DATETIME DEFAULT CURRENT_TIMESTAMP"
+            db.execute(text(f"""
+            CREATE TABLE extensions (
+                id {id_type},
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                name VARCHAR(100) NOT NULL,
+                version VARCHAR(20) NOT NULL DEFAULT '1.0.0',
+                description TEXT NULL,
+                webhook_url TEXT NOT NULL,
+                permissions {json_type} NULL,
+                enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at {time_type}
+            );
+            """))
+            db.commit()
+            logger.info("Created extensions table")
 
         # custom_modes table (F15)
         try:
@@ -207,6 +253,8 @@ app.include_router(stream_router, prefix=f"{settings.API_V1_STR}/stream", tags=[
 app.include_router(sessions_router, prefix=f"{settings.API_V1_STR}/sessions", tags=["sessions"])
 app.include_router(settings_router, prefix=f"{settings.API_V1_STR}/settings", tags=["settings"])
 app.include_router(modes_router, prefix=f"{settings.API_V1_STR}/modes", tags=["modes"])
+app.include_router(skills_router, prefix=f"{settings.API_V1_STR}/skills", tags=["skills"])
+app.include_router(extensions_router, prefix=f"{settings.API_V1_STR}/extensions", tags=["extensions"])
 app.include_router(profile_router, prefix=f"{settings.API_V1_STR}/profile", tags=["profile"])
 app.include_router(calendar_router, prefix=f"{settings.API_V1_STR}/calendar", tags=["calendar"])
 app.include_router(outputs_router, prefix=f"{settings.API_V1_STR}", tags=["outputs"])

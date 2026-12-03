@@ -59,7 +59,7 @@ export default function LiveNotesPanel({ segments }: LiveNotesPanelProps) {
   };
 
   return (
-    <div className="p-4 border-t border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-black/10">
+    <div className="p-4 border-t border-slate-100 dark:border-white/5 bg-slate-50 dark:bg-black/10">
       <div className="flex items-center justify-between mb-2">
         <span className="text-[9px] font-bold font-mono text-slate-400 dark:text-slate-500 uppercase tracking-widest">
           Live notes
@@ -68,7 +68,7 @@ export default function LiveNotesPanel({ segments }: LiveNotesPanelProps) {
           onClick={handleCopy}
           disabled={points.length === 0}
           aria-label="Copy live notes"
-          className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline disabled:opacity-40 disabled:no-underline"
+          className="text-[10px] font-bold text-slate-900 dark:text-slate-200 hover:underline disabled:opacity-40 disabled:no-underline"
         >
           {copied ? 'Copied!' : 'Copy'}
         </button>
@@ -81,7 +81,7 @@ export default function LiveNotesPanel({ segments }: LiveNotesPanelProps) {
         <ul className="space-y-1.5 max-h-36 overflow-y-auto">
           {points.map((p, i) => (
             <li key={i} className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 flex gap-1.5">
-              <span aria-hidden="true" className="text-indigo-500 shrink-0">•</span>
+              <span aria-hidden="true" className="text-slate-700 shrink-0">•</span>
               <span>{p}</span>
             </li>
           ))}

@@ -17,6 +17,24 @@ class SessionCreate(BaseModel):
     custom_instructions: Optional[str] = ""
     attached_doc_ids: Optional[List[int]] = []
     mode: Optional[str] = "technical_interview"
+    skill_ids: Optional[List[int]] = []
+
+
+def _validate_skill_ids(skill_ids: List[int], db: Session, user: UserModel) -> List[int]:
+    """Return the ids if every one names a skill owned by the user,
+    else 400 naming the unknown ids. Deleted/foreign ids are rejected
+    rather than silently dropped, so the caller knows the attach failed."""
+    from app.models.skill import Skill
+
+    ids = [int(i) for i in (skill_ids or [])]
+    if not ids:
+        return []
+    found = {row.id for row in db.query(Skill).filter(
+        Skill.user_id == user.id, Skill.id.in_(ids)).all()}
+    unknown = sorted(set(ids) - found)
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"unknown skill ids: {unknown}")
+    return ids
 
 @router.get("")
 async def get_sessions(
@@ -33,6 +51,7 @@ async def get_sessions(
             "custom_instructions": s.custom_instructions,
             "summary": s.summary,
             "mode": getattr(s, "mode", None) or "technical_interview",
+            "skill_ids": getattr(s, "skill_ids", None) or [],
             "created_at": s.created_at,
             "attached_documents": [{"id": d.id, "filename": d.filename, "file_type": d.file_type} for d in s.attached_documents]
         })
@@ -54,9 +73,31 @@ async def get_session(
         "custom_instructions": session.custom_instructions,
         "summary": session.summary,
         "mode": getattr(session, "mode", None) or "technical_interview",
+        "skill_ids": getattr(session, "skill_ids", None) or [],
         "created_at": session.created_at,
         "attached_documents": [{"id": d.id, "filename": d.filename, "file_type": d.file_type} for d in session.attached_documents]
     }
+
+class SessionSkillsUpdate(BaseModel):
+    skill_ids: List[int] = []
+
+@router.patch("/{session_id}/skills")
+async def update_session_skills(
+    session_id: int,
+    data: SessionSkillsUpdate,
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_active_user),
+):
+    """Attach named reusable skills to a session (F26). The attached
+    skills' instructions are appended to the session's custom
+    instructions whenever an answer is generated for the session."""
+    session = db.query(InterviewSession).filter(InterviewSession.id == session_id, InterviewSession.user_id == current_user.id).first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    session.skill_ids = _validate_skill_ids(data.skill_ids, db, current_user)
+    db.commit()
+    db.refresh(session)
+    return {"id": session.id, "skill_ids": session.skill_ids or []}
 
 class SessionModeUpdate(BaseModel):
     mode: str
@@ -89,18 +130,29 @@ async def create_session(
     current_user: UserModel = Depends(get_current_active_user)
 ):
     docs = db.query(Document).filter(Document.id.in_(data.attached_doc_ids), Document.user_id == current_user.id).all()
-    
+    skill_ids = _validate_skill_ids(data.skill_ids, db, current_user)
+
     new_session = InterviewSession(
         user_id=current_user.id,
         company=data.company,
         job_description=data.job_description,
         custom_instructions=data.custom_instructions,
         mode=data.mode or "technical_interview",
+        skill_ids=skill_ids,
         attached_documents=docs
     )
     db.add(new_session)
     db.commit()
     db.refresh(new_session)
+
+    # F35: notify extensions granted "session.created" (best-effort;
+    # dispatch never raises and never fails this request).
+    try:
+        from app.services.extensions.registry import dispatch_event
+        await dispatch_event(db, current_user.id, "session.created",
+                             {"session_id": new_session.id, "company": new_session.company})
+    except Exception as e:
+        print(f"Warning: extension dispatch failed: {e}")
 
     return {
         "id": new_session.id,
@@ -108,6 +160,7 @@ async def create_session(
         "job_description": new_session.job_description,
         "custom_instructions": new_session.custom_instructions,
         "mode": new_session.mode,
+        "skill_ids": new_session.skill_ids or [],
         "created_at": new_session.created_at,
         "attached_documents": [{"id": d.id, "filename": d.filename} for d in new_session.attached_documents]
     }
@@ -303,6 +356,14 @@ async def generate_session_notes(
     session.meeting_notes = json.dumps(notes)
     db.commit()
     db.refresh(session)
+    # F35: notify extensions granted "notes.generated" (best-effort;
+    # dispatch never raises and never fails this request).
+    try:
+        from app.services.extensions.registry import dispatch_event
+        await dispatch_event(db, current_user.id, "notes.generated",
+                             {"session_id": session_id, "company": session.company, "notes": notes})
+    except Exception as e:
+        print(f"Warning: extension dispatch failed: {e}")
     return notes
 
 

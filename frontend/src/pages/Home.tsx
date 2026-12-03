@@ -2,106 +2,70 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
-import BrandWatermark from '../components/BrandWatermark';
+import AnswerMarkdown from '../components/AnswerMarkdown';
 
 interface DemoStep {
   question: string;
   transcript: string;
   checks: string[];
   answer: string;
-  latency: string;
 }
 
+/**
+ * Home — the InterviewOS landing page.
+ *
+ * Premium editorial rebuild: monumental type, one framed poster hero,
+ * hairline spec tables, one glass dock, one motion moment. No gradient
+ * blobs, no cards, no emoji, no invented stats. Every number on this
+ * page is a real fact about the product.
+ */
 export default function Home() {
   const { token } = useAuth();
   const navigate = useNavigate();
   const demoSectionRef = useRef<HTMLDivElement>(null);
-  
+
   // Theme state
   const [theme, setTheme] = useState<'dark' | 'light'>((localStorage.getItem('theme') as 'dark' | 'light') || 'dark');
 
-  // Stats counting ticker states
-  const [latencyCount, setLatencyCount] = useState(650);
-  const [accuracyCount, setAccuracyCount] = useState(80);
-  const [memoryCount, setMemoryCount] = useState(1);
-
-  // Stats counting effect
-  useEffect(() => {
-    const latencyInterval = setInterval(() => {
-      setLatencyCount((prev) => {
-        if (prev <= 420) {
-          clearInterval(latencyInterval);
-          return 420;
-        }
-        return prev - 10;
-      });
-    }, 30);
-
-    const accuracyInterval = setInterval(() => {
-      setAccuracyCount((prev) => {
-        if (prev >= 98) {
-          clearInterval(accuracyInterval);
-          return 98;
-        }
-        return prev + 1;
-      });
-    }, 40);
-
-    const memoryInterval = setInterval(() => {
-      setMemoryCount((prev) => {
-        if (prev >= 100) {
-          clearInterval(memoryInterval);
-          return 100;
-        }
-        return prev + 3;
-      });
-    }, 20);
-
-    return () => {
-      clearInterval(latencyInterval);
-      clearInterval(accuracyInterval);
-      clearInterval(memoryInterval);
-    };
-  }, []);
-
-  // Simulated live demo configurations
+  // Simulated live demo configurations. Answers are plain text, written
+  // the way the copilot speaks them: short paragraphs, no markdown.
   const demoData: DemoStep[] = [
     {
-      question: "Explain CAP theorem and how it affects microservices.",
-      transcript: "Explain the CAP theorem and how it affects microservice architecture design.",
+      question: 'Explain CAP theorem and how it affects microservices.',
+      transcript: 'Explain the CAP theorem and how it affects microservice architecture design.',
       checks: [
-        "✓ Resume profile loaded (8.5ms)",
-        "✓ Target JD matched (12.4ms)",
-        "✓ System design cheatsheets parsed (9.2ms)",
-        "✓ Context search mapped (11.0ms)"
+        'Resume profile loaded',
+        'Target JD matched',
+        'System design notes parsed',
+        'Context search mapped',
       ],
-      answer: "⭐ **Answer:** Sure! So the CAP theorem stands for Consistency, Availability, and Partition Tolerance. In any distributed system, you can only guarantee two of these three. For instance, when designing high-throughput microservices, partition tolerance is non-negotiable because networks will always experience lag or failure. If a partition occurs, you must choose between Consistency—where all database nodes return the same data (meaning we block requests until sync is complete)—or Availability, where every non-failing node returns a response immediately, even if it is stale.\n\nIn my previous projects, we chose an AP configuration with eventual consistency using message brokers, ensuring our user transactions remained highly available even during connection hiccups.",
-      latency: "384 ms"
+      answer:
+        'Sure. CAP stands for Consistency, Availability, and Partition Tolerance. In any distributed system you can only guarantee two of the three, so every design is a choice about which one to give up.\n\nWhen I design high-throughput microservices, partition tolerance is non-negotiable, because networks fail. If a partition happens, I choose between consistency, where every node returns the same data, and availability, where every healthy node answers right away, even if the data is briefly stale.\n\nIn my last project we ran an AP setup with eventual consistency, using a message broker so user transactions stayed available while connections recovered.',
     },
     {
-      question: "What is database normalization?",
-      transcript: "What is database normalization and when would you de-normalize?",
+      question: 'What is database normalization?',
+      transcript: 'What is database normalization and when would you de-normalize?',
       checks: [
-        "✓ Database schemas loaded (5.4ms)",
-        "✓ Experience data mapped (7.2ms)",
-        "✓ Index configurations validated (14.0ms)",
-        "✓ RAG hit complete (9.5ms)"
+        'Database schemas loaded',
+        'Experience data mapped',
+        'Index configurations validated',
+        'Context search mapped',
       ],
-      answer: "⭐ **Answer:** Database normalization is the process of structuring a relational database to reduce data redundancy and improve data integrity. It usually involves breaking tables down to Third Normal Form (3NF) to prevent anomalies during insert, update, or delete operations.\n\nHowever, de-normalization is key when optimizing read performance. In my last backend system, we noticed that compiling complex metrics reports required multiple expensive table joins. By strategically duplicating data into a de-normalised read-optimized table, we reduced API latencies by over 60%.",
-      latency: "410 ms"
+      answer:
+        'Database normalization is the process of structuring a relational database so data is not repeated and stays consistent. It usually means breaking tables down to third normal form, so inserts, updates and deletes do not create anomalies.\n\nDe-normalization matters when read performance is the bottleneck. In my last backend system, compiling metrics reports needed several expensive table joins. We duplicated the data we needed into a read-optimized table, and the report queries stopped joining across five tables.',
     },
     {
-      question: "Tell me about a time you solved a hard technical bug.",
-      transcript: "Can you tell me about a time you solved a complex production bug under pressure?",
+      question: 'Tell me about a time you solved a hard technical bug.',
+      transcript: 'Can you tell me about a time you solved a complex production bug under pressure?',
       checks: [
-        "✓ Past projects parsed (9.0ms)",
-        "✓ Custom persona instructions active (4.2ms)",
-        "✓ Debug logs contextualized (15.5ms)",
-        "✓ Context reference mapped (12.1ms)"
+        'Past projects parsed',
+        'Custom persona instructions active',
+        'Debug logs contextualized',
+        'Context reference mapped',
       ],
-      answer: "⭐ **Answer:** Absolutely. Last year, our real-time notification service began randomly dropping user connections during high-traffic peaks. The logs didn't show any memory leaks, but CPU spikes were throttling the server.\n\nI isolated the issue by writing a custom logging utility. I realized we had a connection pool leak because our websocket close events weren't releasing resources back to the pool. I overhauled the connection lifecycle handlers, ensuring that every closed connection triggered an explicit database release hook. This immediately stabilized CPU usage and brought connection drop rates down to 0%.",
-      latency: "438 ms"
-    }
+      answer:
+        'Last year, our notification service started dropping user connections at peak traffic. The logs showed no memory leak, but CPU spikes were throttling the server.\n\nI isolated it by adding targeted logging around the connection lifecycle. It turned out to be a connection pool leak: websocket close events were not releasing resources back to the pool. I reworked the close handlers so every closed connection triggered an explicit release.\n\nCPU settled the same day, and the drop rate went to zero.',
+    },
   ];
 
   const [selectedDemoIdx, setSelectedDemoIdx] = useState(0);
@@ -109,13 +73,13 @@ export default function Home() {
   const [visibleTranscript, setVisibleTranscript] = useState('');
   const [visibleAnswer, setVisibleAnswer] = useState('');
   const [visibleChecks, setVisibleChecks] = useState<string[]>([]);
-  const demoIntervalRef = useRef<any>(null);
+  const demoIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const activeDemo = demoData[selectedDemoIdx];
 
   const startDemo = () => {
     if (demoIntervalRef.current) clearInterval(demoIntervalRef.current);
-    
+
     setDemoStatus('listening');
     setVisibleTranscript('');
     setVisibleAnswer('');
@@ -124,32 +88,39 @@ export default function Home() {
     let charIdx = 0;
     const fullTranscript = activeDemo.transcript;
     const typingSpeed = 35;
-    
+
     const typeInterval = setInterval(() => {
       if (charIdx < fullTranscript.length) {
-        setVisibleTranscript((prev) => prev + fullTranscript.charAt(charIdx));
-        charIdx++;
+        // Snapshot the char BEFORE setState: React invokes the updater
+        // after this callback returns, by which time charIdx has moved on,
+        // so reading charIdx inside the updater drops the first char.
+        const ch = fullTranscript.charAt(charIdx);
+        charIdx += 1;
+        setVisibleTranscript((prev) => prev + ch);
       } else {
         clearInterval(typeInterval);
-        
+
         setDemoStatus('thinking');
         let checkIdx = 0;
         const checkTimer = setInterval(() => {
           if (checkIdx < activeDemo.checks.length) {
-            setVisibleChecks((prev) => [...prev, activeDemo.checks[checkIdx]]);
-            checkIdx++;
+            const check = activeDemo.checks[checkIdx];
+            checkIdx += 1;
+            setVisibleChecks((prev) => [...prev, check]);
           } else {
             clearInterval(checkTimer);
-            
+
             setDemoStatus('generating');
             let wordIdx = 0;
             const words = activeDemo.answer.split(' ');
             const streamSpeed = 40;
-            
+
             const streamInterval = setInterval(() => {
               if (wordIdx < words.length) {
-                setVisibleAnswer((prev) => prev + (wordIdx === 0 ? '' : ' ') + words[wordIdx]);
-                wordIdx++;
+                const word = words[wordIdx];
+                const sep = wordIdx === 0 ? '' : ' ';
+                wordIdx += 1;
+                setVisibleAnswer((prev) => prev + sep + word);
               } else {
                 clearInterval(streamInterval);
                 setDemoStatus('complete');
@@ -174,129 +145,122 @@ export default function Home() {
     demoSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const isDark = theme === 'dark';
+
   return (
-    <div className={`${theme} min-h-screen bg-[#FCFAF6] dark:bg-[#060814] text-slate-800 dark:text-slate-100 font-sans relative overflow-hidden transition-colors duration-300 selection:bg-indigo-500/20 selection:text-slate-900 dark:selection:text-white`}>
-      
-      {/* Custom Styles for Keyframe Animations */}
+    <div className={`${theme} min-h-screen ${isDark ? 'bg-[#060608] text-slate-100' : 'bg-white text-slate-950'} font-sans antialiased selection:bg-black/10 dark:selection:bg-white/20`}>
+      {/* One motion moment: the hero word rises once on load, then stays still. */}
       <style>{`
-        @keyframes float-glow-1 {
-          0%, 100% { transform: translate(0px, 0px) scale(1); }
-          50% { transform: translate(50px, -80px) scale(1.15); }
+        @keyframes hero-rise {
+          from { opacity: 0; transform: translateY(20px); }
+          to { opacity: 1; transform: translateY(0); }
         }
-        @keyframes float-glow-2 {
-          0%, 100% { transform: translate(0px, 0px) scale(1); }
-          50% { transform: translate(-60px, 50px) scale(0.9); }
-        }
-        @keyframes pulse-wave {
+        .hero-word { animation: hero-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        @keyframes wave-bar {
           0%, 100% { height: 4px; }
-          50% { height: 32px; }
+          50% { height: 28px; }
         }
+        .animate-wave-bar { animation: wave-bar 1.2s infinite ease-in-out; }
         @keyframes blink-cursor {
           50% { opacity: 0; }
         }
-        .animate-float-1 { animation: float-glow-1 25s infinite ease-in-out; }
-        .animate-float-2 { animation: float-glow-2 30s infinite ease-in-out; }
-        .animate-wave-bar { animation: pulse-wave 1.2s infinite ease-in-out; }
         .animate-cursor { animation: blink-cursor 0.8s infinite; }
+        @media (prefers-reduced-motion: reduce) {
+          .hero-word, .animate-wave-bar, .animate-cursor { animation: none; }
+        }
       `}</style>
 
-      {/* Brand Watermark */}
-      <BrandWatermark />
-
-      {/* Floating Animated Gradient Background Mesh */}
-      <div className="absolute top-0 left-0 w-full h-full pointer-events-none z-0 overflow-hidden">
-        <div className={`absolute top-[-10%] right-[-10%] w-[700px] h-[700px] rounded-full blur-[130px] animate-float-1 ${theme === 'dark' ? 'bg-indigo-500/10' : 'bg-indigo-500/5'}`} />
-        <div className={`absolute bottom-[-15%] left-[-15%] w-[600px] h-[600px] rounded-full blur-[120px] animate-float-2 ${theme === 'dark' ? 'bg-purple-500/5' : 'bg-purple-500/3'}`} />
-        <div className="fixed top-0 left-0 w-screen h-screen bg-image bg-[url('data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noiseFilter\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.8\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noiseFilter)\'/%3E%3C/svg%3E')] opacity-[0.015] z-50 pointer-events-none" />
-      </div>
-
-      {/* Header */}
-      <header className="relative z-10 max-w-7xl mx-auto px-8 py-6 flex items-center justify-between border-b border-slate-200/60 dark:border-white/5 bg-slate-50/20 dark:bg-black/10 backdrop-blur-sm transition-colors duration-300">
-        <Logo theme={theme} />
-
-        <div className="flex items-center space-x-4 sm:space-x-6">
-          {/* Light Mode / Dark Mode Toggle */}
-          <button 
+      {/* Nav — wordmark left, three text links right, no background, no CTA. */}
+      <header className="relative z-10 max-w-7xl mx-auto px-5 md:px-8 h-16 flex items-center justify-between">
+        <Logo theme={theme} className="[&_img]:h-8" />
+        <nav className="flex items-center gap-5 md:gap-7 text-[13px] font-medium">
+          <a href="#demo" className="hidden sm:inline text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white transition-colors">Demo</a>
+          <a href="#how" className="hidden sm:inline text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white transition-colors">How it works</a>
+          <a href="#specs" className="hidden sm:inline text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white transition-colors">Specs</a>
+          <button
             onClick={() => {
               const nextTheme = theme === 'dark' ? 'light' : 'dark';
               setTheme(nextTheme);
               localStorage.setItem('theme', nextTheme);
             }}
-            className="p-2.5 rounded-xl border border-slate-200 dark:border-white/5 bg-white/5 text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors"
-            title="Toggle Theme"
+            className="px-2 py-1 text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white transition-colors"
+            aria-label="Toggle theme"
           >
-            {theme === 'dark' ? (
-              <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
-            ) : (
-              <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
-            )}
+            {theme === 'dark' ? 'Light' : 'Dark'}
           </button>
-
           {token ? (
-            <button 
-              onClick={() => navigate('/dashboard')}
-              className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-slate-950 dark:bg-white text-white dark:text-slate-950 hover:opacity-90 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 shadow-lg shadow-black/5 dark:shadow-white/5"
-            >
-              Dashboard
-            </button>
+            <Link to="/dashboard" className="text-slate-950 dark:text-white font-semibold">Dashboard</Link>
           ) : (
-            <>
-              <Link to="/login" className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white transition-colors">
-                Sign In
-              </Link>
-              <button 
-                onClick={() => navigate('/login')}
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-slate-950 dark:bg-white text-white dark:text-slate-950 hover:opacity-90 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 shadow-lg shadow-black/5 dark:shadow-white/5"
-              >
-                Launch Copilot
-              </button>
-            </>
+            <Link to="/login" className="text-slate-950 dark:text-white font-semibold">Sign in</Link>
           )}
-        </div>
+        </nav>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative z-10 max-w-5xl mx-auto px-8 pt-24 pb-20 text-center space-y-10">
-        <div className="space-y-6 max-w-3xl mx-auto">
-          <span className="inline-block px-3 py-1 rounded-full text-[9px] font-mono font-bold tracking-widest text-indigo-600 dark:text-indigo-400 bg-indigo-500/5 border border-indigo-500/10 uppercase">
-            Invisible AI Interview Copilot
-          </span>
-          <h1 className="text-6xl sm:text-7xl lg:text-8xl font-serif text-slate-900 dark:text-white leading-none tracking-tight">
-            Listens. <br />
-            Understands. <br />
-            <span className="italic font-light text-slate-400 dark:text-slate-500">Answers.</span>
-          </h1>
-          <p className="text-base sm:text-lg text-slate-500 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed pt-2">
-            Real-time AI that hears every interview question, matches it instantly against your resume and custom notes, and streams natural answers before you finish thinking.
-          </p>
+      {/* Hero — one framed poster: monumental word, one sentence, corner specs. */}
+      <section className="relative overflow-hidden min-h-[92svh] flex flex-col justify-between px-5 md:px-8 pt-16 pb-28">
+        {/* Key light: one soft highlight from above, falling off to matte black. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: isDark
+              ? 'radial-gradient(60% 45% at 50% 0%, rgba(255,255,255,0.10), transparent 70%)'
+              : 'radial-gradient(60% 45% at 50% 0%, rgba(0,0,0,0.05), transparent 70%)',
+          }}
+        />
+        <div className="relative z-10 flex items-start justify-between text-[11px] font-mono uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+          <span>InterviewOS / 2026</span>
+          <span className="hidden sm:inline">Interview copilot</span>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-          <button 
-            onClick={() => navigate(token ? '/dashboard' : '/login')}
-            className="w-full sm:w-auto px-8 py-4 rounded-2xl text-sm font-semibold bg-indigo-600 dark:bg-indigo-500 hover:bg-indigo-700 dark:hover:bg-indigo-400 text-white hover:opacity-95 shadow-lg shadow-indigo-600/10 dark:shadow-indigo-500/15 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+        <div className="relative z-10">
+          <h1
+            className="hero-word font-display font-extrabold uppercase leading-[0.85] tracking-[-0.04em] whitespace-nowrap text-center select-none"
+            style={{
+              fontSize: 'clamp(44px, 13.5vw, 210px)',
+              background: isDark ? 'linear-gradient(180deg, #FFFFFF 0%, #A1A1AA 100%)' : undefined,
+              WebkitBackgroundClip: isDark ? 'text' : undefined,
+              backgroundClip: isDark ? 'text' : undefined,
+              color: isDark ? 'transparent' : '#0A0A0A',
+            }}
           >
-            Start Live Interview
-          </button>
-          <button 
-            onClick={scrollToDemo}
-            className="w-full sm:w-auto px-8 py-4 rounded-2xl text-sm font-semibold bg-white/40 dark:bg-white/5 border border-slate-200 dark:border-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white hover:border-slate-300 dark:hover:border-white/10 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
-          >
-            Live Demo
-          </button>
+            InterviewOS
+          </h1>
+          <p className="mt-8 max-w-xl mx-auto text-center text-base md:text-lg leading-relaxed text-slate-500 dark:text-slate-400">
+            InterviewOS listens to the interviewer, matches each question against your resume and notes, and streams the answer you would give, before you finish thinking.
+          </p>
+          <div className="mt-8 text-center">
+            <button
+              onClick={scrollToDemo}
+              className="text-sm font-semibold underline underline-offset-4 text-slate-950 dark:text-white hover:opacity-70 transition-opacity"
+            >
+              Watch the demo
+            </button>
+          </div>
+        </div>
+
+        <div className="relative z-10 flex items-end justify-between text-[10px] font-mono uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400 sm:text-[11px] sm:tracking-[0.14em]">
+          <span className="whitespace-nowrap">Deepgram Nova-2 · Groq · Gemini · OpenAI</span>
+          <span className="hidden sm:inline">Local-first · Your API keys</span>
         </div>
       </section>
 
-      {/* Interactive macOS Live Demo Section */}
-      <section ref={demoSectionRef} className="relative z-10 max-w-5xl mx-auto px-8 pb-32">
-        <div className="text-center space-y-3 mb-10">
-          <h2 className="text-3xl sm:text-4xl font-serif text-slate-900 dark:text-white">Experience InterviewOS in Action</h2>
-          <p className="text-xs font-mono text-indigo-600 dark:text-indigo-400 tracking-wider uppercase font-bold">Press play to launch the simulated Technical Interview Copilot</p>
+      {/* Statement — one sentence, left-aligned, large. */}
+      <section className="px-5 md:px-8 py-24 md:py-32 max-w-7xl mx-auto">
+        <p className="text-4xl md:text-6xl font-display font-semibold leading-[1.05] tracking-[-0.02em] max-w-4xl">
+          You know the answers. InterviewOS puts them in front of you while the question is still being asked.
+        </p>
+      </section>
+
+      {/* Demo — the product, simulated. Flat window, honest labels. */}
+      <section id="demo" ref={demoSectionRef} className="px-5 md:px-8 pb-28 max-w-5xl mx-auto">
+        <div className="mb-8">
+          <h2 className="text-3xl md:text-4xl font-display font-semibold tracking-tight">See it answer.</h2>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">A simulated session. Press play and watch a question turn into an answer.</p>
         </div>
 
-        {/* Demo Controller Buttons */}
-        <div className="flex justify-center flex-wrap gap-2.5 mb-6">
-          {demoData.map((_, idx) => (
+        <div className="flex flex-wrap gap-2 mb-5">
+          {demoData.map((d, idx) => (
             <button
               key={idx}
               onClick={() => {
@@ -306,144 +270,108 @@ export default function Home() {
                 setVisibleAnswer('');
                 setVisibleChecks([]);
               }}
-              className={`px-4.5 py-2.5 rounded-xl text-xs font-medium border transition-all ${
+              className={`px-4 py-2 rounded-lg text-xs font-semibold border transition-colors ${
                 selectedDemoIdx === idx
-                  ? 'bg-indigo-500/5 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/15 dark:border-indigo-500/20'
-                  : 'bg-white/40 dark:bg-white/5 text-slate-400 dark:text-slate-500 border-transparent hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 border-slate-950 dark:border-white'
+                  : 'bg-transparent text-slate-500 dark:text-slate-400 border-slate-200 dark:border-white/10 hover:text-slate-950 dark:hover:text-white'
               }`}
             >
-              Question {idx + 1}
+              {d.question}
             </button>
           ))}
         </div>
 
-        {/* macOS Window Wrapper */}
-        <div className="rounded-3xl bg-white/70 dark:bg-[#090D1A]/50 border border-slate-200/60 dark:border-white/5 shadow-2xl backdrop-blur-md overflow-hidden relative group hover:border-indigo-500/20 dark:hover:border-indigo-500/10 transition-all duration-500">
-          <div className="noise-overlay" />
-          
-          {/* Header Bar */}
-          <div className="px-6 py-4.5 bg-slate-100/50 dark:bg-black/30 border-b border-slate-200/60 dark:border-white/5 flex items-center justify-between transition-colors duration-300">
-            <div className="flex items-center space-x-2">
-              <div className="w-3 h-3 rounded-full bg-red-500/80" />
-              <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
-              <div className="w-3 h-3 rounded-full bg-green-500/80" />
-              <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 pl-4 uppercase tracking-wider font-semibold">Mock Session - Google SWE III</span>
+        <div className="rounded-lg bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full bg-slate-300 dark:bg-slate-600" />
+              <span className="w-3 h-3 rounded-full bg-slate-300 dark:bg-slate-600" />
+              <span className="w-3 h-3 rounded-full bg-slate-300 dark:bg-slate-600" />
+              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 pl-3 uppercase tracking-wider">Simulated session</span>
             </div>
-            <div className="flex items-center space-x-3.5">
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 font-bold uppercase tracking-widest">Listening...</span>
-            </div>
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 uppercase tracking-widest">
+              {demoStatus === 'idle' ? 'Ready' : demoStatus === 'complete' ? 'Done' : 'Working'}
+            </span>
           </div>
 
-          {/* Window Body Grid */}
           <div className="grid grid-cols-1 md:grid-cols-12 min-h-[460px] text-left">
-            
-            {/* Left Panel: Voice Capture & Transcript */}
-            <div className="md:col-span-5 border-r border-slate-200/60 dark:border-white/5 p-6 flex flex-col justify-between space-y-6 transition-colors duration-300">
-              
-              {/* Voice Waves */}
+            <div className="md:col-span-5 border-b md:border-b-0 md:border-r border-slate-200 dark:border-white/10 p-5 flex flex-col justify-between gap-6">
               <div className="space-y-4">
-                <span className="text-[9px] font-mono uppercase font-bold text-slate-400 dark:text-slate-500 tracking-widest block">Interviewer Audio</span>
-                <div className="flex items-center space-x-1 h-10 bg-slate-50/50 dark:bg-black/40 border border-slate-200 dark:border-white/5 rounded-2xl px-4 transition-colors duration-300">
+                <span className="text-[11px] font-mono uppercase font-semibold text-slate-500 dark:text-slate-400 tracking-widest block">Interviewer audio</span>
+                <div className="flex items-center gap-1 h-10 bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-4">
                   {demoStatus === 'listening' ? (
                     <>
-                      <div className="w-1 bg-indigo-500 rounded-full animate-wave-bar" style={{ animationDelay: '0.1s' }} />
-                      <div className="w-1 bg-indigo-500 rounded-full animate-wave-bar" style={{ animationDelay: '0.3s' }} />
-                      <div className="w-1 bg-indigo-500 rounded-full animate-wave-bar" style={{ animationDelay: '0.5s' }} />
-                      <div className="w-1 bg-indigo-400 rounded-full animate-wave-bar" style={{ animationDelay: '0.2s' }} />
-                      <div className="w-1 bg-indigo-400 rounded-full animate-wave-bar" style={{ animationDelay: '0.4s' }} />
-                      <div className="w-1 bg-indigo-300 rounded-full animate-wave-bar" style={{ animationDelay: '0.6s' }} />
-                      <div className="w-1 bg-indigo-300 rounded-full animate-wave-bar" style={{ animationDelay: '0.1s' }} />
-                      <div className="w-1 bg-indigo-500 rounded-full animate-wave-bar" style={{ animationDelay: '0.3s' }} />
+                      {[0.1, 0.3, 0.5, 0.2, 0.4, 0.6, 0.1, 0.3].map((delay, i) => (
+                        <div key={i} className="w-1 bg-slate-900 dark:bg-white rounded-full animate-wave-bar" style={{ animationDelay: `${delay}s` }} />
+                      ))}
                     </>
                   ) : (
-                    <div className="flex items-center space-x-1 w-full justify-center text-[10px] font-mono text-slate-400 dark:text-slate-600">
-                      <span>AUDIO IDLE</span>
-                    </div>
+                    <span className="w-full text-center text-[11px] font-mono text-slate-400 dark:text-slate-500">Audio idle</span>
                   )}
                 </div>
               </div>
 
-              {/* Transcript Display */}
               <div className="flex-1 space-y-3">
-                <span className="text-[9px] font-mono uppercase font-bold text-slate-400 dark:text-slate-500 tracking-widest block">Live Transcript</span>
-                <div className="p-4 bg-white dark:bg-black/25 border border-slate-200 dark:border-white/5 rounded-2xl min-h-[160px] text-xs leading-relaxed text-slate-700 dark:text-slate-300 transition-colors duration-300">
+                <span className="text-[11px] font-mono uppercase font-semibold text-slate-500 dark:text-slate-400 tracking-widest block">Live transcript</span>
+                <div className="p-4 bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg min-h-[160px] text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                   {visibleTranscript || (
-                    <span className="text-slate-400 dark:text-slate-650 italic">Interviewer voice text will appear here...</span>
+                    <span className="text-slate-400 dark:text-slate-500 italic">Interviewer voice text will appear here.</span>
                   )}
                   {demoStatus === 'listening' && (
-                    <span className="w-1 h-3.5 inline-block bg-indigo-500 dark:bg-indigo-400 ml-0.5 animate-cursor" />
+                    <span className="w-1 h-4 inline-block bg-slate-900 dark:bg-white ml-0.5 animate-cursor" />
                   )}
                 </div>
               </div>
 
-              {/* Start Button */}
-              <div>
-                <button
-                  onClick={startDemo}
-                  disabled={demoStatus === 'listening' || demoStatus === 'thinking' || demoStatus === 'generating'}
-                  className="w-full py-3.5 rounded-xl bg-indigo-650 dark:bg-indigo-600 hover:bg-indigo-600 dark:hover:bg-indigo-500 active:scale-[0.98] transition-all text-xs font-bold uppercase tracking-wider text-white disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-indigo-600/10"
-                >
-                  {demoStatus === 'idle' ? 'Start Live Demo' : demoStatus === 'complete' ? 'Run Again' : 'Simulating...'}
-                </button>
-              </div>
+              <button
+                onClick={startDemo}
+                disabled={demoStatus === 'listening' || demoStatus === 'thinking' || demoStatus === 'generating'}
+                className="w-full py-3 rounded-lg bg-slate-950 dark:bg-white hover:opacity-90 active:scale-[0.98] transition-all text-xs font-bold uppercase tracking-wider text-white dark:text-slate-950 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {demoStatus === 'idle' ? 'Start live demo' : demoStatus === 'complete' ? 'Run again' : 'Simulating'}
+              </button>
             </div>
 
-            {/* Right Panel: AI Processing & suggested answers */}
-            <div className="md:col-span-7 p-6 flex flex-col justify-between space-y-6 bg-slate-50/30 dark:bg-black/15 transition-colors duration-300">
-              
-              {/* Checklists & Intelligence checks */}
-              <div className="space-y-4.5">
+            <div className="md:col-span-7 p-5 flex flex-col justify-between gap-6">
+              <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-mono uppercase font-bold text-indigo-600 dark:text-indigo-400 tracking-widest">Intelligence Check</span>
+                  <span className="text-[11px] font-mono uppercase font-semibold text-slate-500 dark:text-slate-400 tracking-widest">Context checks</span>
                   {demoStatus === 'complete' && (
-                    <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400 uppercase">✓ Suggested answer compiled</span>
+                    <span className="text-[11px] font-mono font-semibold text-slate-900 dark:text-white uppercase">Answer ready</span>
                   )}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono text-slate-500 dark:text-slate-400">
                   {visibleChecks.map((check, idx) => (
-                    <div key={idx} className="p-2.5 rounded-lg bg-white dark:bg-white/5 border border-slate-200 dark:border-white/5 text-slate-700 dark:text-slate-300 flex items-center space-x-2 transition-colors duration-300">
-                      <span className="text-emerald-500 dark:text-emerald-400">✓</span>
+                    <div key={idx} className="p-2.5 rounded-md bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                      <span className="text-slate-900 dark:text-white font-bold">✓</span>
                       <span>{check}</span>
                     </div>
                   ))}
                   {demoStatus === 'thinking' && (
-                    <div className="p-2.5 rounded-lg bg-white dark:bg-white/5 border border-dashed border-slate-200 dark:border-white/10 flex items-center space-x-2 animate-pulse transition-colors duration-300">
-                      <div className="w-2.5 h-2.5 border-2 border-indigo-500 dark:border-indigo-400 border-t-transparent rounded-full animate-spin" />
-                      <span className="text-indigo-600 dark:text-indigo-400">Querying knowledge assets...</span>
+                    <div className="p-2.5 rounded-md bg-slate-50 dark:bg-black/30 border border-dashed border-slate-300 dark:border-white/10 flex items-center gap-2">
+                      <span className="text-slate-900 dark:text-white">Checking context.</span>
                     </div>
                   )}
                   {demoStatus === 'idle' && (
-                    <div className="col-span-2 text-center py-4 text-slate-400 dark:text-slate-600 italic font-sans text-xs">
+                    <div className="col-span-2 text-center py-4 text-slate-400 dark:text-slate-500 italic font-sans text-xs">
                       Start the demo to see context checks.
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* Streaming Answer Output */}
               <div className="flex-1 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-mono uppercase font-bold text-slate-400 dark:text-slate-500 tracking-widest">Suggested Answer</span>
-                  {activeDemo.latency && (demoStatus === 'generating' || demoStatus === 'complete') && (
-                    <span className="text-[9px] font-mono bg-indigo-500/5 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/10 px-2 py-0.5 rounded font-bold">
-                      LATENCY: {activeDemo.latency}
-                    </span>
-                  )}
-                </div>
-                <div className="p-5 bg-white dark:bg-black/45 border border-slate-200 dark:border-white/5 rounded-2xl min-h-[220px] text-xs md:text-sm leading-relaxed text-slate-800 dark:text-slate-300 overflow-y-auto max-h-[260px] font-sans transition-colors duration-300">
+                <span className="text-[11px] font-mono uppercase font-semibold text-slate-500 dark:text-slate-400 tracking-widest block">Suggested answer</span>
+                <div className="p-5 bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg min-h-[220px] text-sm md:text-[15px] leading-relaxed text-slate-800 dark:text-slate-300 overflow-y-auto max-h-[280px]">
                   {visibleAnswer ? (
-                    <div>
-                      <span className="font-bold text-slate-900 dark:text-white">⭐ Suggested Answer:</span>
-                      <p className="mt-2 text-slate-755 dark:text-slate-300 whitespace-pre-line">{visibleAnswer.replace('⭐ **Answer:** ', '')}</p>
-                    </div>
+                    <AnswerMarkdown content={visibleAnswer} theme={theme} />
                   ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-slate-400 dark:text-slate-650 italic">
-                      {demoStatus === 'thinking' ? 'Analyzing query context...' : 'Suggested reply will render word-by-word here...'}
+                    <div className="flex flex-col items-center justify-center h-full text-slate-400 dark:text-slate-500 italic">
+                      {demoStatus === 'thinking' ? 'Analysing the question.' : 'The suggested reply will appear here, word by word.'}
                     </div>
                   )}
                   {demoStatus === 'generating' && (
-                    <span className="w-1.5 h-3.5 inline-block bg-indigo-500 dark:bg-indigo-400 ml-0.5 animate-cursor" />
+                    <span className="w-1.5 h-4 inline-block bg-slate-900 dark:bg-white ml-0.5 animate-cursor" />
                   )}
                 </div>
               </div>
@@ -452,258 +380,127 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Why InterviewOS Section */}
-      <section className="relative z-10 max-w-5xl mx-auto px-8 pb-32 text-center space-y-8 border-t border-slate-200/60 dark:border-white/5 pt-24 transition-colors duration-300">
-        <span className="inline-block px-3 py-1 rounded-full text-[9px] font-mono font-bold tracking-widest text-indigo-600 dark:text-indigo-400 bg-indigo-500/5 border border-indigo-500/10 uppercase">
-          Autonomous Copilot vs Chatbots
-        </span>
-        <h2 className="text-4xl sm:text-5xl font-serif text-slate-900 dark:text-white max-w-2xl mx-auto leading-tight">
-          Not another chatbot. <br />
-          <span className="italic font-light text-slate-400 dark:text-slate-500">InterviewOS doesn't wait for your command.</span>
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 text-left pt-6">
-          <div className="p-6 bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-white/5 rounded-2xl space-y-2 hover:border-indigo-500/20 hover:bg-slate-100/50 dark:hover:bg-white/10 transition-all duration-300">
-            <span className="text-xl animate-bounce">🎤</span>
-            <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm">It Listens.</h4>
-            <p className="text-xs text-slate-400 dark:text-slate-450 leading-relaxed">Runs in the background, listening continuously to streaming voice inputs from the interviewer.</p>
-          </div>
-          <div className="p-6 bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-white/5 rounded-2xl space-y-2 hover:border-indigo-500/20 hover:bg-slate-100/50 dark:hover:bg-white/10 transition-all duration-300">
-            <span className="text-xl animate-bounce">🧠</span>
-            <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm">It Understands.</h4>
-            <p className="text-xs text-slate-400 dark:text-slate-455 leading-relaxed">Extracts the semantic intent of the question, filtering noise and conversation filler instantly.</p>
-          </div>
-          <div className="p-6 bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-white/5 rounded-2xl space-y-2 hover:border-indigo-500/20 hover:bg-slate-100/50 dark:hover:bg-white/10 transition-all duration-300">
-            <span className="text-xl animate-bounce">⚡</span>
-            <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm">It Prepares.</h4>
-            <p className="text-xs text-slate-400 dark:text-slate-455 leading-relaxed">Cross-references all documents (CV, reference notes, cheat sheets) stored in your secure vector base.</p>
-          </div>
-          <div className="p-6 bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-white/5 rounded-2xl space-y-2 hover:border-indigo-500/20 hover:bg-slate-100/50 dark:hover:bg-white/10 transition-all duration-300">
-            <span className="text-xl animate-bounce">💬</span>
-            <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm">It Answers.</h4>
-            <p className="text-xs text-slate-400 dark:text-slate-455 leading-relaxed">Streams a tailored candidate response in a spoken candidate persona directly onto your overlay dashboard.</p>
-          </div>
+      {/* Why — four plain text columns, hairlines, no cards, no icons. */}
+      <section className="px-5 md:px-8 pb-28 max-w-7xl mx-auto">
+        <h2 className="text-3xl md:text-4xl font-display font-semibold tracking-tight mb-12">Not another chatbot.</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-10">
+          {[
+            {
+              title: 'It listens.',
+              body: 'Runs in the background, listening to the interviewer while you stay in the conversation.',
+            },
+            {
+              title: 'It understands.',
+              body: 'Matches each question to the material that answers it, and drops the rest.',
+            },
+            {
+              title: 'It prepares.',
+              body: 'Pulls from your resume, your notes, and your documents before the answer is written.',
+            },
+            {
+              title: 'It answers.',
+              body: 'Streams a reply in your voice, in plain text, short enough to say out loud.',
+            },
+          ].map((f) => (
+            <div key={f.title} className="border-t border-slate-200 dark:border-white/10 pt-5">
+              <h3 className="text-lg font-display font-semibold">{f.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{f.body}</p>
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* Timeline process Workflow */}
-      <section className="relative z-10 max-w-5xl mx-auto px-8 pb-32">
-        <div className="text-center space-y-3 mb-16">
-          <h2 className="text-3xl sm:text-4xl font-serif text-slate-900 dark:text-white">How it Works</h2>
-          <p className="text-xs font-mono text-slate-500 uppercase tracking-widest">A seamless flow from voice capture to instant stream</p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 relative">
-          
-          {/* Connecting Line */}
-          <div className="hidden md:block absolute top-[44px] left-[10%] right-[10%] h-[1px] bg-gradient-to-r from-indigo-500/20 via-purple-500/20 to-indigo-500/0 z-0" />
-
-          {/* Step 1 */}
-          <div className="relative z-10 flex flex-col items-center md:items-start text-center md:text-left space-y-4 group">
-            <div className="w-12 h-12 rounded-xl bg-indigo-500/5 border border-indigo-500/10 flex items-center justify-center text-indigo-650 dark:text-indigo-400 font-bold font-mono text-sm group-hover:scale-110 transition-transform">
-              1
-            </div>
-            <h3 className="text-base font-bold text-slate-800 dark:text-slate-200">LISTEN</h3>
-            <p className="text-xs text-slate-400 dark:text-slate-500 leading-relaxed max-w-[200px]">
-              Captures interviewer audio streams via WebSockets in real time.
-            </p>
-          </div>
-
-          {/* Step 2 */}
-          <div className="relative z-10 flex flex-col items-center md:items-start text-center md:text-left space-y-4 group">
-            <div className="w-12 h-12 rounded-xl bg-indigo-500/5 border border-indigo-500/10 flex items-center justify-center text-indigo-650 dark:text-indigo-400 font-bold font-mono text-sm group-hover:scale-110 transition-transform">
-              2
-            </div>
-            <h3 className="text-base font-bold text-slate-800 dark:text-slate-200">UNDERSTAND</h3>
-            <p className="text-xs text-slate-400 dark:text-slate-500 leading-relaxed max-w-[200px]">
-              Matches every question against your secure, custom-parsed resume.
-            </p>
-          </div>
-
-          {/* Step 3 */}
-          <div className="relative z-10 flex flex-col items-center md:items-start text-center md:text-left space-y-4 group">
-            <div className="w-12 h-12 rounded-xl bg-indigo-500/5 border border-indigo-500/10 flex items-center justify-center text-indigo-650 dark:text-indigo-400 font-bold font-mono text-sm group-hover:scale-110 transition-transform">
-              3
-            </div>
-            <h3 className="text-base font-bold text-slate-800 dark:text-slate-200">GENERATE</h3>
-            <p className="text-xs text-slate-400 dark:text-slate-500 leading-relaxed max-w-[200px]">
-              Streams spoken, human-quality answers to your dashboard.
-            </p>
-          </div>
-
-          {/* Step 4 */}
-          <div className="relative z-10 flex flex-col items-center md:items-start text-center md:text-left space-y-4 group">
-            <div className="w-12 h-12 rounded-xl bg-indigo-500/5 border border-indigo-500/10 flex items-center justify-center text-indigo-650 dark:text-indigo-400 font-bold font-mono text-sm group-hover:scale-110 transition-transform">
-              4
-            </div>
-            <h3 className="text-base font-bold text-slate-800 dark:text-slate-200">REMEMBER</h3>
-            <p className="text-xs text-slate-400 dark:text-slate-500 leading-relaxed max-w-[200px]">
-              Maintains full context memory throughout the active session.
-            </p>
-          </div>
-        </div>
+      {/* How it works — a real sequence, as a hairline list. */}
+      <section id="how" className="px-5 md:px-8 pb-28 max-w-7xl mx-auto">
+        <h2 className="text-3xl md:text-4xl font-display font-semibold tracking-tight mb-12">How it works.</h2>
+        <ol className="border-t border-slate-200 dark:border-white/10">
+          {[
+            { n: '01', title: 'Listen', body: 'Captures interviewer audio over a websocket, in real time.' },
+            { n: '02', title: 'Understand', body: 'Matches every question against your resume and notes.' },
+            { n: '03', title: 'Generate', body: 'Streams a spoken-length answer to the copilot and the overlay.' },
+            { n: '04', title: 'Remember', body: 'Keeps the full session context until the call ends.' },
+          ].map((s) => (
+            <li key={s.n} className="grid grid-cols-[3rem_1fr] md:grid-cols-[4rem_10rem_1fr] gap-4 items-baseline py-6 border-b border-slate-200 dark:border-white/10">
+              <span className="font-mono text-sm text-slate-400 dark:text-slate-500">{s.n}</span>
+              <h3 className="text-lg font-display font-semibold uppercase tracking-wide">{s.title}</h3>
+              <p className="col-span-2 md:col-span-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{s.body}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
-      {/* Modern Architecture Diagram (Flowchart) */}
-      <section className="relative z-10 max-w-5xl mx-auto px-8 pb-32">
-        <div className="text-center space-y-3 mb-14">
-          <h2 className="text-3xl sm:text-4xl font-serif text-slate-900 dark:text-white">System Architecture</h2>
-          <p className="text-xs font-mono text-slate-500 uppercase tracking-widest">Designed for sub-500ms end-to-end response pipelines</p>
-        </div>
-
-        {/* Diagram Card Container */}
-        <div className="p-8 rounded-3xl bg-white/50 dark:bg-[#090D1A]/30 border border-slate-200/60 dark:border-white/5 flex flex-col md:flex-row items-center justify-center gap-4 text-center md:text-left max-w-4xl mx-auto transition-colors duration-300">
-          
-          <div className="px-4 py-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/5 text-xs font-mono font-bold text-slate-700 dark:text-slate-300 min-w-[120px] transition-colors">
-            Audio Stream
-          </div>
-
-          <div className="text-indigo-600 dark:text-indigo-500 font-bold text-sm">➔</div>
-
-          <div className="px-4 py-3 rounded-xl bg-indigo-500/5 dark:bg-indigo-500/10 border border-indigo-500/10 dark:border-indigo-500/20 text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 min-w-[140px] transition-colors">
-            Deepgram (ASR)
-          </div>
-
-          <div className="text-indigo-600 dark:text-indigo-500 font-bold text-sm">➔</div>
-
-          <div className="px-4 py-3 rounded-xl bg-indigo-500/5 dark:bg-indigo-500/10 border border-indigo-500/10 dark:border-indigo-500/20 text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 min-w-[150px] transition-colors">
-            Context Search (RAG)
-          </div>
-
-          <div className="text-indigo-600 dark:text-indigo-500 font-bold text-sm">➔</div>
-
-          <div className="px-4 py-3 rounded-xl bg-purple-50/80 dark:bg-purple-500/10 border border-purple-500/10 dark:border-purple-500/20 text-xs font-mono font-bold text-purple-650 dark:text-purple-400 min-w-[150px] transition-colors">
-            Groq / Gemini (LLM)
-          </div>
-
-          <div className="text-indigo-600 dark:text-indigo-500 font-bold text-sm">➔</div>
-
-          <div className="px-4 py-3 rounded-xl bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/20 text-xs font-mono font-bold text-slate-800 dark:text-white min-w-[120px] transition-colors">
-            Overlay UI
-          </div>
-        </div>
+      {/* Architecture — a hairline table of real components. */}
+      <section className="px-5 md:px-8 pb-28 max-w-7xl mx-auto">
+        <h2 className="text-3xl md:text-4xl font-display font-semibold tracking-tight mb-12">System architecture.</h2>
+        <dl className="border-t border-slate-200 dark:border-white/10">
+          {[
+            ['Audio stream', 'Microphone and system audio, channel-tagged'],
+            ['Transcription', 'Deepgram Nova-2, faster-whisper fallback'],
+            ['Context search', 'Qdrant with fastembed embeddings'],
+            ['Answer model', 'Groq, Gemini, or OpenAI, your keys'],
+            ['Display', 'Copilot view, stealth overlay, phone mirror'],
+          ].map(([term, def]) => (
+            <div key={term} className="grid grid-cols-1 md:grid-cols-[16rem_1fr] gap-1 md:gap-4 py-5 border-b border-slate-200 dark:border-white/10">
+              <dt className="font-mono text-sm font-semibold">{term}</dt>
+              <dd className="text-sm text-slate-500 dark:text-slate-400">{def}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
-      {/* Premium Statistics & AI Memory */}
-      <section className="relative z-10 max-w-5xl mx-auto px-8 pb-32 grid grid-cols-1 md:grid-cols-12 gap-8 items-stretch">
-        
-        {/* Left Stats Grid */}
-        <div className="md:col-span-7 grid grid-cols-2 gap-4">
-          <div className="p-8 rounded-3xl bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-white/5 flex flex-col justify-center space-y-2 hover:border-indigo-500/20 transition-all duration-300">
-            <span className="text-4xl md:text-5xl font-serif text-slate-900 dark:text-white font-bold">&lt; {latencyCount}ms</span>
-            <span className="text-xs font-mono text-slate-400 dark:text-slate-500 uppercase tracking-wider">Average response time</span>
-          </div>
-
-          <div className="p-8 rounded-3xl bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-white/5 flex flex-col justify-center space-y-2 hover:border-indigo-500/20 transition-all duration-300">
-            <span className="text-4xl md:text-5xl font-serif text-slate-900 dark:text-white font-bold">{accuracyCount}%</span>
-            <span className="text-xs font-mono text-slate-400 dark:text-slate-500 uppercase tracking-wider">Detection accuracy</span>
-          </div>
-
-          <div className="p-8 rounded-3xl bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-white/5 flex flex-col justify-center space-y-2 hover:border-indigo-500/20 transition-all duration-300 col-span-2">
-            <span className="text-4xl md:text-5xl font-serif text-slate-900 dark:text-white font-bold">{memoryCount}% Private</span>
-            <span className="text-xs font-mono text-slate-400 dark:text-slate-500 uppercase tracking-wider">Fully encrypted storage and zero data retention models</span>
-          </div>
-        </div>
-
-        {/* Right Memory Widget Panel */}
-        <div className="md:col-span-5 p-8 rounded-3xl bg-white/80 dark:bg-[#090D1A]/40 border border-slate-200/60 dark:border-white/5 flex flex-col justify-between space-y-6 hover:border-indigo-500/20 transition-all duration-300">
-          <div className="space-y-4">
-            <span className="text-[9px] font-mono uppercase font-bold text-indigo-600 dark:text-indigo-400 tracking-widest block">AI Memory Matrix</span>
-            <div className="space-y-2 text-xs font-mono">
-              <div className="p-3 bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/5 rounded-xl flex items-center justify-between">
-                <span className="text-slate-700 dark:text-slate-300">Resume & Credentials</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-bold">✓ Parsed</span>
-              </div>
-              <div className="p-3 bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/5 rounded-xl flex items-center justify-between">
-                <span className="text-slate-700 dark:text-slate-300">Projects & Repositories</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-bold">✓ Indexed</span>
-              </div>
-              <div className="p-3 bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/5 rounded-xl flex items-center justify-between">
-                <span className="text-slate-700 dark:text-slate-300">Target Job Description</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-bold">✓ Understood</span>
-              </div>
+      {/* Specs — real facts only. */}
+      <section id="specs" className="px-5 md:px-8 pb-28 max-w-7xl mx-auto">
+        <h2 className="text-3xl md:text-4xl font-display font-semibold tracking-tight mb-12">Specs.</h2>
+        <dl className="border-t border-slate-200 dark:border-white/10">
+          {[
+            ['Transcription', 'Deepgram Nova-2 with diarization, faster-whisper fallback'],
+            ['Models', 'OpenAI, Groq, Gemini, Claude, Ollama, OpenAI-compatible'],
+            ['Memory', 'Local Qdrant, fastembed embeddings, per-session isolation'],
+            ['Modes', '9 built-in modes, plus custom modes'],
+            ['Desktop', 'Electron overlay, Linux AppImage and snap'],
+            ['Answers', 'Plain text, spoken length, no markdown'],
+            ['Price', 'Free. You bring your own API keys.'],
+          ].map(([term, def]) => (
+            <div key={term} className="grid grid-cols-1 md:grid-cols-[16rem_1fr] gap-1 md:gap-4 py-5 border-b border-slate-200 dark:border-white/10">
+              <dt className="font-mono text-sm font-semibold">{term}</dt>
+              <dd className="text-sm text-slate-500 dark:text-slate-400">{def}</dd>
             </div>
-          </div>
-
-          <div className="p-3 bg-indigo-500/5 border border-indigo-500/10 rounded-xl space-y-2">
-            <div className="flex justify-between text-[9px] font-mono text-indigo-600 dark:text-indigo-300 uppercase">
-              <span>Active session memory buffer</span>
-              <span>100% full</span>
-            </div>
-            <div className="h-1.5 bg-slate-200 dark:bg-black/40 rounded-full overflow-hidden">
-              <div className="h-full bg-indigo-500 w-full rounded-full" />
-            </div>
-          </div>
-        </div>
+          ))}
+        </dl>
       </section>
 
-      {/* Pricing / FAQ Section */}
-      <section className="relative z-10 max-w-5xl mx-auto px-8 pb-32 border-t border-slate-200/60 dark:border-white/5 pt-24 space-y-16">
-        <div className="text-center space-y-3">
-          <h2 className="text-3xl sm:text-4xl font-serif text-slate-900 dark:text-white">Simple, transparent options</h2>
-          <p className="text-xs font-mono text-slate-400 dark:text-slate-500 uppercase tracking-widest">Get interview-ready with our advanced plans</p>
+      {/* Footer — giant wordmark, one line of links. */}
+      <footer className="px-5 md:px-8 pt-8 pb-32 max-w-7xl mx-auto">
+        <nav className="flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-slate-500 dark:text-slate-400 mb-10">
+          <Link to="/dashboard" className="hover:text-slate-950 dark:hover:text-white transition-colors">Copilot</Link>
+          <Link to="/dashboard" className="hover:text-slate-950 dark:hover:text-white transition-colors">Dashboard</Link>
+          <Link to="/settings" className="hover:text-slate-950 dark:hover:text-white transition-colors">Settings</Link>
+          <a href="https://github.com/Adarsh-Singh07/InterviewOS" className="hover:text-slate-950 dark:hover:text-white transition-colors">GitHub</a>
+        </nav>
+        <p
+          aria-hidden="true"
+          className="font-display font-extrabold uppercase leading-none tracking-[-0.04em] whitespace-nowrap overflow-hidden select-none text-slate-950 dark:text-white"
+          style={{ fontSize: 'clamp(56px, 12vw, 180px)' }}
+        >
+          InterviewOS
+        </p>
+        <div className="mt-8 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
+          <span>© 2026 InterviewOS</span>
+          <span>Built in Bengaluru</span>
         </div>
-
-        {/* Pricing Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl mx-auto">
-          {/* Card Trial */}
-          <div className="p-8 rounded-3xl bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-white/5 flex flex-col justify-between min-h-[380px] hover:border-slate-400 dark:hover:border-slate-700 transition-all duration-300">
-            <div className="space-y-4">
-              <span className="text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest block">Starter Tier</span>
-              <h3 className="text-3xl font-serif text-slate-900 dark:text-white">Free Practice</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                Configure your resume and try out our simulator with basic models.
-              </p>
-              <ul className="text-xs text-slate-700 dark:text-slate-300 space-y-2 pt-2">
-                <li>• 15 active transcription minutes</li>
-                <li>• Basic Gemini flash models</li>
-                <li>• Full Resume Form Editor</li>
-                <li>• 2 test mock session transcripts</li>
-              </ul>
-            </div>
-            <button
-              onClick={() => navigate('/login')}
-              className="w-full mt-6 py-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:bg-slate-200 dark:hover:bg-white/10 text-xs font-bold text-slate-800 dark:text-white transition-colors"
-            >
-              Get Started Free
-            </button>
-          </div>
-
-          {/* Card Pro */}
-          <div className="p-8 rounded-3xl bg-gradient-to-b from-indigo-500/10 to-indigo-500/0 border border-indigo-500/20 flex flex-col justify-between min-h-[380px] hover:border-indigo-500/40 transition-all duration-300 shadow-xl shadow-indigo-500/5 relative">
-            <div className="absolute top-4 right-4 bg-indigo-650 dark:bg-indigo-500 text-white text-[8px] font-mono font-bold px-2 py-0.5 rounded uppercase tracking-wider">
-              Most Popular
-            </div>
-            <div className="space-y-4">
-              <span className="text-[10px] font-mono font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest block">Premium Tier</span>
-              <h3 className="text-3xl font-serif text-slate-900 dark:text-white">Unlimited Copilot</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                Deploy full Llama 3.3 and Groq engine access for real-time latency.
-              </p>
-              <ul className="text-xs text-slate-700 dark:text-slate-300 space-y-2 pt-2">
-                <li>• 500+ monthly transcription minutes</li>
-                <li>• Full access to Llama 3.3 70B & GPT-5.4-Mini</li>
-                <li>• Multi-doc context search integration</li>
-                <li>• Complete session performance summaries</li>
-              </ul>
-            </div>
-            <button
-              onClick={() => navigate('/login')}
-              className="w-full mt-6 py-3 rounded-xl bg-indigo-650 dark:bg-indigo-600 hover:bg-indigo-600 dark:hover:bg-indigo-500 text-xs font-bold text-white transition-all shadow-md shadow-indigo-600/10"
-            >
-              Unlock Premium Access
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="relative z-10 max-w-7xl mx-auto px-8 py-8 flex flex-col md:flex-row items-center justify-between border-t border-slate-200/60 dark:border-white/5 text-slate-500 text-xs gap-4 bg-slate-50/20 dark:bg-black/10 transition-colors duration-300">
-        <div className="flex items-center space-x-2">
-          <Logo theme={theme} />
-        </div>
-        <p className="text-slate-500 font-sans">&copy; 2026 InterviewOS. All rights reserved.</p>
-        <p className="font-mono text-[9px] tracking-widest text-indigo-600 dark:text-indigo-500/80">ENGINEERING EXCELLENCE</p>
       </footer>
+
+      {/* Dock — the only call to action on the page. */}
+      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex max-w-[calc(100vw-2rem)] items-center gap-2 pl-4 pr-2 py-2 rounded-full bg-white/80 dark:bg-[#16161A]/80 backdrop-blur-xl border border-black/10 dark:border-white/15 shadow-lg shadow-black/10 sm:gap-4 sm:pl-5">
+        <span className="shrink-0 whitespace-nowrap text-sm font-display font-bold">InterviewOS</span>
+        <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">Free · Your API keys</span>
+        <button
+          onClick={() => navigate(token ? '/dashboard' : '/login')}
+          className="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-full bg-slate-950 dark:bg-white text-white dark:text-slate-950 text-sm font-semibold hover:opacity-90 transition-opacity sm:px-5"
+        >
+          Start a live interview
+        </button>
+      </div>
     </div>
   );
 }

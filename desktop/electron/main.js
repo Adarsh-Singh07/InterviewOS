@@ -7,7 +7,9 @@
  *   config.js          — backend + UI URL resolution
  *   settings.js        — desktop-config.json store (all feature flags)
  *   window.js          — frameless always-on-top overlay window
- *   stealth.js         — undetectable toggle, Dock hiding, protection re-apply (F1)
+ *   stealth.js         — undetectable toggle, Dock hiding, tray icon
+ *     lifecycle, protection re-apply (F1)
+ *   trayIcon.js        — generated tray-icon PNG (F1)
  *   shortcuts.js       — settings-driven global shortcut table (F19)
  *   capture.js         — screen capture + backend vision POST (F13)
  *   systemAudio.js     — loopback source listing (capture runs in preload) (F4)
@@ -26,14 +28,14 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const { resolveApiUrl, toWsUrl, resolveUiUrl, resolveFrontendDir } = require('./config');
 const { loadSettings, saveSettings } = require('./settings');
 const { createOverlayWindow } = require('./window');
-const { applyStealthToWindow } = require('./stealth');
+const { applyStealthToWindow, destroyTray } = require('./stealth');
 const { registerAppProtocol } = require('./protocol');
 const {
   registerGlobalShortcuts,
   reregisterGlobalShortcuts,
   unregisterGlobalShortcuts,
 } = require('./shortcuts');
-const { captureScreen, listScreenSources } = require('./capture');
+const { captureScreen, listScreenSources, listWindowSources } = require('./capture');
 const { getSystemAudioSources } = require('./systemAudio');
 const { Dictation } = require('./dictation');
 const { MeetingDetector } = require('./meetingDetector');
@@ -115,10 +117,72 @@ function toggleDictation() {
 
 function openMainWindow() {
   mainWindow = createOverlayWindow();
-  applyStealthToWindow(app, mainWindow, settings);
+  applyStealthToWindow(app, mainWindow, settings, {
+    onToggleVisibility: toggleVisibility,
+    onQuit: () => app.quit(),
+  });
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
+}
+
+// Mirror guard (F2) lifecycle: created lazily so enabling it later
+// over IPC (settings-set) actually starts it, not just at boot.
+function startMirrorGuard() {
+  if (mirrorGuard) return;
+  mirrorGuard = new MirrorGuard({
+    onMirrored: () => {
+      sendToRenderer('desktop:mirror-detected', { mirrored: true });
+      if (settings.mirrorGuard.mode === 'hide' && mainWindow && mainWindow.isVisible()) {
+        mirrorHiddenByGuard = true;
+        mainWindow.hide();
+      }
+    },
+    onMirrorCleared: () => {
+      sendToRenderer('desktop:mirror-cleared', { mirrored: false });
+      // Hide mode hid the overlay: bring it back now the mirror is
+      // gone. (Previously the guard hid it and never re-showed it —
+      // the user had to toggle manually with no hint why.)
+      if (mirrorHiddenByGuard && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.show();
+      }
+      mirrorHiddenByGuard = false;
+    },
+  });
+  mirrorGuard.start();
+}
+
+function stopMirrorGuard() {
+  if (!mirrorGuard) return;
+  mirrorGuard.stop();
+  mirrorGuard = null;
+  // If the guard had hidden the overlay, disabling the guard restores it.
+  if (mirrorHiddenByGuard && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.show();
+  }
+  mirrorHiddenByGuard = false;
+}
+
+function syncMirrorGuard() {
+  const enabled = Boolean(settings.mirrorGuard && settings.mirrorGuard.enabled);
+  if (enabled && !mirrorGuard) startMirrorGuard();
+  else if (!enabled && mirrorGuard) stopMirrorGuard();
+}
+
+// Phone mirror (F28) lifecycle: enabling it, disabling it, or
+// changing its port over IPC must take effect without a restart.
+// (Previously settings-set never touched the server, so flipping
+// phoneMirror.enabled in settings did nothing until relaunch.)
+async function syncPhoneMirror() {
+  if (!phoneMirror) return;
+  const enabled = Boolean(settings.phoneMirror && settings.phoneMirror.enabled);
+  const port = settings.phoneMirror ? settings.phoneMirror.port : 8931;
+  if (port !== phoneMirror.port) {
+    if (phoneMirror.running) await phoneMirror.stop();
+    phoneMirror.port = port;
+  }
+  if (enabled && !phoneMirror.running) await phoneMirror.start();
+  else if (!enabled && phoneMirror.running) await phoneMirror.stop();
 }
 
 function registerIpc() {
@@ -151,8 +215,19 @@ function registerIpc() {
   ipcMain.handle('desktop:settings-get', () => settings);
   ipcMain.handle('desktop:settings-set', (_event, patch) => {
     settings = saveSettings(app, patch || {});
-    if (mainWindow) applyStealthToWindow(app, mainWindow, settings);
+    if (mainWindow) applyStealthToWindow(app, mainWindow, settings, {
+      onToggleVisibility: toggleVisibility,
+      onQuit: () => app.quit(),
+    });
     applyLoginItem(app, settings.loginItem.openAtLogin);
+    // Feature flags that own a live resource must follow the new
+    // settings immediately (dictation flag, mirror guard, phone
+    // mirror server) instead of waiting for a restart.
+    if (dictation && patch && patch.dictation && typeof patch.dictation.autoPaste === 'boolean') {
+      dictation.setAutoPaste(patch.dictation.autoPaste);
+    }
+    syncMirrorGuard();
+    void syncPhoneMirror();
     broadcastSettingsChanged();
     return settings;
   });
@@ -161,7 +236,10 @@ function registerIpc() {
   ipcMain.handle('desktop:stealth-get', () => settings.stealth);
   ipcMain.handle('desktop:stealth-set', (_event, patch) => {
     settings = saveSettings(app, { stealth: patch || {} });
-    if (mainWindow) applyStealthToWindow(app, mainWindow, settings);
+    if (mainWindow) applyStealthToWindow(app, mainWindow, settings, {
+      onToggleVisibility: toggleVisibility,
+      onQuit: () => app.quit(),
+    });
     sendToRenderer('desktop:undetectable-changed', settings.stealth);
     broadcastSettingsChanged();
     return settings.stealth;
@@ -177,14 +255,18 @@ function registerIpc() {
     return { shortcuts: settings.shortcuts, registered };
   });
 
-  // Screen capture (F13).
+  // Screen capture (F13). sourceId/region pass through for
+  // window capture and region crops; omitted = primary screen, full.
   ipcMain.handle('desktop:capture-screen', (_event, opts) => captureScreen({
     apiUrl,
     sessionId: opts && opts.sessionId,
     token: opts && opts.token,
     sendToBackend: !opts || opts.sendToBackend !== false,
+    sourceId: opts && opts.sourceId,
+    region: opts && opts.region,
   }));
   ipcMain.handle('desktop:capture-list-sources', () => listScreenSources());
+  ipcMain.handle('desktop:capture-list-windows', () => listWindowSources());
 
   // System audio sources (F4). Capture itself runs in the preload;
   // chunks arrive here only as status notifications.
@@ -203,18 +285,43 @@ function registerIpc() {
     console.log('[desktop] System audio capture stopped');
   });
 
-  // Dictation (F27).
-  ipcMain.handle('desktop:dictation-get', () => ({ enabled: dictation.isEnabled() }));
-  ipcMain.handle('desktop:dictation-set', (_event, enabled) => {
-    const next = dictation.setEnabled(Boolean(enabled));
-    settings = saveSettings(app, { dictation: { enabled: next } });
-    sendToRenderer('desktop:dictation-changed', { enabled: next });
-    return { enabled: next };
+  // Dictation (F27). set accepts a boolean (legacy: enabled only)
+  // or { enabled, autoPaste }.
+  ipcMain.handle('desktop:dictation-get', () => ({
+    enabled: dictation.isEnabled(),
+    autoPaste: dictation.isAutoPaste(),
+    lastPaste: dictation.getLastPaste(),
+  }));
+  ipcMain.handle('desktop:dictation-set', (_event, value) => {
+    const patch = typeof value === 'object' && value !== null ? value : { enabled: value };
+    let next = dictation.isEnabled();
+    if (typeof patch.enabled === 'boolean') {
+      next = dictation.setEnabled(patch.enabled);
+      settings = saveSettings(app, { dictation: { enabled: next } });
+      sendToRenderer('desktop:dictation-changed', { enabled: next });
+    }
+    if (typeof patch.autoPaste === 'boolean') {
+      const autoPaste = dictation.setAutoPaste(patch.autoPaste);
+      settings = saveSettings(app, { dictation: { autoPaste } });
+      sendToRenderer('desktop:dictation-changed', { enabled: dictation.isEnabled(), autoPaste });
+    }
+    return { enabled: dictation.isEnabled(), autoPaste: dictation.isAutoPaste() };
   });
   ipcMain.handle('desktop:dictation-append', (_event, text) => dictation.appendText(text));
   ipcMain.handle('desktop:dictation-write', (_event, text) => dictation.writeText(text));
   ipcMain.handle('desktop:dictation-clear', () => dictation.clear());
   ipcMain.handle('desktop:dictation-get-text', () => ({ text: dictation.getText() }));
+  ipcMain.handle('desktop:dictation-autopaste-get', () => ({
+    autoPaste: dictation.isAutoPaste(),
+    lastPaste: dictation.getLastPaste(),
+  }));
+  ipcMain.handle('desktop:dictation-autopaste-set', (_event, autoPaste) => {
+    const next = dictation.setAutoPaste(Boolean(autoPaste));
+    settings = saveSettings(app, { dictation: { autoPaste: next } });
+    broadcastSettingsChanged();
+    return { autoPaste: next };
+  });
+  ipcMain.handle('desktop:dictation-paste-now', () => dictation.pasteNow());
 
   // Phone mirror (F28).
   ipcMain.handle('desktop:phone-mirror-get-state', () => (phoneMirror ? phoneMirror.getState() : { running: false }));
@@ -228,10 +335,7 @@ function registerIpc() {
   });
   ipcMain.handle('desktop:phone-mirror-set-enabled', async (_event, enabled) => {
     settings = saveSettings(app, { phoneMirror: { enabled: Boolean(enabled) } });
-    if (phoneMirror) {
-      if (enabled) await phoneMirror.start();
-      else await phoneMirror.stop();
-    }
+    await syncPhoneMirror();
     broadcastSettingsChanged();
     return phoneMirror ? phoneMirror.getState() : { running: false };
   });
@@ -244,6 +348,7 @@ function registerIpc() {
     enabled: Boolean(settings.mirrorGuard && settings.mirrorGuard.enabled),
     mode: settings.mirrorGuard ? settings.mirrorGuard.mode : 'warn',
     mirrored: mirrorGuard ? mirrorGuard.isMirrored() : false,
+    ...(mirrorGuard ? mirrorGuard.getState() : {}),
   }));
 
   // Open at login (F18).
@@ -278,7 +383,7 @@ app.whenReady().then(async () => {
   const frontendDir = resolveFrontendDir(isDev);
   if (frontendDir) registerAppProtocol(frontendDir);
 
-  dictation = new Dictation();
+  dictation = new Dictation({ autoPaste: Boolean(settings.dictation && settings.dictation.autoPaste) });
   dictation.setEnabled(Boolean(settings.dictation && settings.dictation.enabled));
 
   openMainWindow();
@@ -310,23 +415,9 @@ app.whenReady().then(async () => {
     meetingDetector.start();
   }
 
-  // Mirror guard (F2, best-effort).
-  if (settings.mirrorGuard && settings.mirrorGuard.enabled) {
-    mirrorGuard = new MirrorGuard({
-      onMirrored: () => {
-        sendToRenderer('desktop:mirror-detected', { mirrored: true });
-        if (settings.mirrorGuard.mode === 'hide' && mainWindow && mainWindow.isVisible()) {
-          mirrorHiddenByGuard = true;
-          mainWindow.hide();
-        }
-      },
-      onMirrorCleared: () => {
-        sendToRenderer('desktop:mirror-cleared', { mirrored: false });
-        mirrorHiddenByGuard = false;
-      },
-    });
-    mirrorGuard.start();
-  }
+  // Mirror guard (F2, best-effort). Started lazily so a later
+  // settings change can start/stop it (see syncMirrorGuard).
+  syncMirrorGuard();
 
   // Phone mirror (F28). Off by default.
   if (settings.phoneMirror && settings.phoneMirror.enabled) {
@@ -358,6 +449,7 @@ app.on('window-all-closed', () => {
 
 app.on('will-quit', async () => {
   unregisterGlobalShortcuts();
+  destroyTray();
   if (meetingDetector) meetingDetector.stop();
   if (mirrorGuard) mirrorGuard.stop();
   if (phoneMirror) await phoneMirror.stop();

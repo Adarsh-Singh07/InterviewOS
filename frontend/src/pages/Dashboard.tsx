@@ -583,16 +583,13 @@ export default function Dashboard() {
   return (
     <div className={`${theme} flex h-screen overflow-hidden relative`}>
       {/* Background Noise and Ambience */}
-      <div className="noise-overlay" />
       {/* Brand Watermark */}
       <BrandWatermark />
-      <div className="absolute top-[-20%] right-[-10%] w-[600px] h-[600px] rounded-full bg-gradient-to-br from-indigo-500/5 to-purple-500/0 blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-gradient-to-tr from-emerald-500/5 to-indigo-500/0 blur-[100px] pointer-events-none" />
 
-      <div className="flex-1 flex bg-[#FCFAF6] dark:bg-[#060814] text-slate-800 dark:text-slate-100 font-sans transition-colors duration-300">
+      <div className="flex-1 flex bg-white dark:bg-[#0A0A0A] text-slate-800 dark:text-slate-100 font-sans transition-colors duration-300">
         
         {/* Sidebar */}
-        <aside className="w-66 bg-white/60 dark:bg-[#0A0E1A]/40 backdrop-blur-md border-r border-slate-200/60 dark:border-white/5 flex flex-col justify-between transition-colors duration-300 z-10">
+        <aside className="w-66 bg-white dark:bg-[#0A0E1A]/40 border-r border-slate-200/60 dark:border-white/5 flex flex-col justify-between transition-colors duration-300 z-10">
           <div className="p-6">
             {/* Logo */}
             <Logo theme={theme} className="mb-10 mt-2" />
@@ -650,11 +647,11 @@ export default function Dashboard() {
           </div>
 
           {/* User profile & controls */}
-          <div className="p-6 border-t border-slate-200/60 dark:border-white/5 bg-slate-50/50 dark:bg-black/10 backdrop-blur-sm">
+          <div className="p-6 border-t border-slate-200/60 dark:border-white/5 bg-slate-50 dark:bg-black/10 ">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-semibold text-slate-800 dark:text-white truncate max-w-[120px]">{user?.email}</div>
-                <div className="text-[9px] font-mono text-indigo-600 dark:text-indigo-400 uppercase tracking-widest font-semibold mt-0.5">{user?.role}</div>
+                <div className="text-[9px] font-mono text-slate-900 dark:text-slate-200 uppercase tracking-widest font-semibold mt-0.5">{user?.role}</div>
               </div>
               <button 
                 onClick={handleThemeToggle}
@@ -669,7 +666,7 @@ export default function Dashboard() {
               </button>
             </div>
             {user?.role === 'admin' && (
-              <a href="/admin" className="block text-xs font-semibold text-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 mb-2 transition-colors">Admin Panel</a>
+              <a href="/admin" className="block text-xs font-semibold text-slate-700 hover:text-slate-900 dark:hover:text-slate-500 mb-2 transition-colors">Admin Panel</a>
             )}
             <a href="/settings" className="block text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white mb-2 transition-colors">{t('nav.settings')}</a>
             <button onClick={logout} className="w-full text-left text-xs font-semibold text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors">Logout</button>
@@ -683,19 +680,19 @@ export default function Dashboard() {
           {activeTab === 'home' && (
             <div className="space-y-10 max-w-5xl">
               <div>
-                <h2 className="text-5xl font-serif text-slate-900 dark:text-white tracking-tight">Welcome back</h2>
+                <h2 className="text-5xl font-display text-slate-900 dark:text-white tracking-tight">Welcome back</h2>
                 <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 font-medium">Get ready for your next interview with InterviewOS.</p>
               </div>
 
               {/* Start Session Quick Card */}
-              <div className="p-8 rounded-3xl bg-white/70 dark:bg-[#0B0F19]/50 backdrop-blur-md border border-slate-200/60 dark:border-white/5 shadow-[0_8px_30px_rgb(0,0,0,0.02)] flex flex-col md:flex-row md:items-center md:justify-between gap-8 transition-all hover:border-indigo-500/20">
+              <div className="p-8 rounded-lg bg-white dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 flex flex-col md:flex-row md:items-center md:justify-between gap-8 transition-all hover:border-black/15">
                 <div className="space-y-2.5">
-                  <h3 className="text-2xl font-serif text-slate-900 dark:text-white">Start a new call session</h3>
+                  <h3 className="text-2xl font-display text-slate-900 dark:text-white">Start a new call session</h3>
                   <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xl leading-relaxed">Initialize your AI Copilot. The AI will listen, analyze real-time audio, and output optimal candidate-customized answers formatted for instant reading.</p>
                 </div>
                 <button 
                   onClick={() => setIsModalOpen(true)}
-                  className="px-6 py-3.5 rounded-xl text-sm font-semibold bg-slate-950 text-white dark:bg-white dark:text-slate-950 hover:opacity-90 transition-all shadow-md shadow-indigo-500/5 self-start md:self-auto shrink-0 hover:scale-[1.02]"
+                  className="px-6 py-3.5 rounded-xl text-sm font-semibold bg-slate-950 text-white dark:bg-white dark:text-slate-950 hover:opacity-90 transition-all shadow-md shadow-black/5 self-start md:self-auto shrink-0 hover:scale-[1.02]"
                 >
                   Start Session
                 </button>
@@ -705,10 +702,10 @@ export default function Dashboard() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 
                 {/* CV Box */}
-                <div className="p-7 rounded-3xl bg-white/70 dark:bg-[#0B0F19]/50 backdrop-blur-md border border-slate-200/60 dark:border-white/5 shadow-[0_8px_30px_rgb(0,0,0,0.02)] space-y-5 hover:border-indigo-500/20 hover:translate-y-[-2px] transition-all duration-300">
+                <div className="p-7 rounded-lg bg-white dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 space-y-5 hover:border-black/15 transition-all duration-300">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-mono">CVs & Resumes</h4>
-                    <span className="text-[10px] font-mono bg-indigo-500/5 text-indigo-600 dark:text-indigo-400 px-2.5 py-1 rounded-md font-semibold border border-indigo-500/10">{resumes.length} Uploaded</span>
+                    <span className="text-[10px] font-mono bg-black/[0.04] text-slate-900 dark:text-slate-200 px-2.5 py-1 rounded-md font-semibold border border-black/10">{resumes.length} Uploaded</span>
                   </div>
                   <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">Upload your resume. The AI Copilot uses this to customize replies specifically to your background and career history.</p>
                   
@@ -719,12 +716,12 @@ export default function Dashboard() {
                       {isUploading ? 'Uploading...' : 'Upload Resume'}
                       <input type="file" onChange={(e) => handleFileUpload(e, 'resume')} className="hidden" accept=".pdf,.doc,.docx,.txt" disabled={isUploading} />
                     </label>
-                    <button onClick={() => setActiveTab('resumes')} className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">View All &rarr;</button>
+                    <button onClick={() => setActiveTab('resumes')} className="text-xs font-bold text-slate-900 dark:text-slate-200 hover:underline">View All &rarr;</button>
                   </div>
                 </div>
 
                 {/* Docs Box */}
-                <div className="p-7 rounded-3xl bg-white/70 dark:bg-[#0B0F19]/50 backdrop-blur-md border border-slate-200/60 dark:border-white/5 shadow-[0_8px_30px_rgb(0,0,0,0.02)] space-y-5 hover:border-indigo-500/20 hover:translate-y-[-2px] transition-all duration-300">
+                <div className="p-7 rounded-lg bg-white dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 space-y-5 hover:border-black/15 transition-all duration-300">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-mono">Reference Documents</h4>
                     <span className="text-[10px] font-mono bg-emerald-500/5 text-emerald-600 dark:text-emerald-400 px-2.5 py-1 rounded-md font-semibold border border-emerald-500/10">{regularDocs.length} Uploaded</span>
@@ -751,10 +748,10 @@ export default function Dashboard() {
               <ProfilePanel token={token} />
 
               {/* Company Research Card */}
-              <div className="p-7 rounded-3xl bg-white/70 dark:bg-[#0B0F19]/50 backdrop-blur-md border border-slate-200/60 dark:border-white/5 shadow-[0_8px_30px_rgb(0,0,0,0.02)] space-y-5">
+              <div className="p-7 rounded-lg bg-white dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 space-y-5">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-mono">Company Research</h4>
-                  <span className="text-[10px] font-mono bg-indigo-500/5 text-indigo-600 dark:text-indigo-400 px-2.5 py-1 rounded-md font-semibold border border-indigo-500/10">Model knowledge</span>
+                  <span className="text-[10px] font-mono bg-black/[0.04] text-slate-900 dark:text-slate-200 px-2.5 py-1 rounded-md font-semibold border border-black/10">Model knowledge</span>
                 </div>
                 <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">Research a company before your interview — background, what they do, and likely interview focus.</p>
                 <div className="flex items-center gap-3">
@@ -764,7 +761,7 @@ export default function Dashboard() {
                     onChange={e => setResearchCompany(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleResearchCompany()}
                     placeholder="e.g. Google, Stripe..."
-                    className="flex-1 min-w-0 px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 placeholder-slate-400"
+                    className="flex-1 min-w-0 px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50 placeholder-slate-400"
                   />
                   <button
                     onClick={handleResearchCompany}
@@ -803,7 +800,7 @@ export default function Dashboard() {
                             <h6 className="text-[10px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-1">Tech stack</h6>
                             <div className="flex flex-wrap gap-1.5">
                               {(Array.isArray(researchResult.dossier.tech_stack) ? researchResult.dossier.tech_stack : [researchResult.dossier.tech_stack]).map((tech, i) => (
-                                <span key={i} className="text-[11px] font-mono bg-indigo-500/5 text-indigo-600 dark:text-indigo-400 px-2.5 py-1 rounded-md border border-indigo-500/10">{tech}</span>
+                                <span key={i} className="text-[11px] font-mono bg-black/[0.04] text-slate-900 dark:text-slate-200 px-2.5 py-1 rounded-md border border-black/10">{tech}</span>
                               ))}
                             </div>
                           </div>
@@ -859,7 +856,7 @@ export default function Dashboard() {
                         <ul className="space-y-1">
                           {researchResult.sources.map((s, i) => (
                             <li key={i}>
-                              <a href={s.url} target="_blank" rel="noreferrer" className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline break-all">
+                              <a href={s.url} target="_blank" rel="noreferrer" className="text-xs text-slate-900 dark:text-slate-200 hover:underline break-all">
                                 {s.title || s.url}
                               </a>
                             </li>
@@ -881,7 +878,7 @@ export default function Dashboard() {
             <div className="space-y-6 max-w-5xl">
               <div className="flex justify-between items-end">
                 <div>
-                  <h2 className="text-4xl font-serif text-slate-900 dark:text-white tracking-tight">Call Sessions</h2>
+                  <h2 className="text-4xl font-display text-slate-900 dark:text-white tracking-tight">Call Sessions</h2>
                   <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Review your past sessions or start a new call.</p>
                 </div>
                 <button 
@@ -899,7 +896,7 @@ export default function Dashboard() {
                   onChange={(e) => setSessionSearch(e.target.value)}
                   placeholder="Search sessions by company or text…"
                   aria-label="Search sessions"
-                  className="flex-1 min-w-0 px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-[#0B0F19]/50 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 placeholder-slate-400"
+                  className="flex-1 min-w-0 px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.03] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50 placeholder-slate-400"
                 />
                 {sessionSearch && (
                   <span className="text-xs font-mono text-slate-400 shrink-0">{filteredSessions.length} match{filteredSessions.length === 1 ? '' : 'es'}</span>
@@ -907,12 +904,12 @@ export default function Dashboard() {
               </div>
 
               {filteredSessions.length === 0 ? (
-                <div className="p-16 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-3xl bg-white/50 dark:bg-[#0B0F19]/50 backdrop-blur-md text-slate-400 dark:text-slate-500">
+                <div className="p-16 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-lg bg-white dark:bg-white/[0.03] text-slate-400 dark:text-slate-500">
                   <svg className="w-12 h-12 mx-auto mb-4 opacity-50 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
                   <p className="font-semibold text-sm">{sessionSearch ? 'No sessions match your search.' : 'No call sessions yet.'}</p>
                 </div>
               ) : (
-                <div className="bg-white/70 dark:bg-[#0B0F19]/50 backdrop-blur-md rounded-3xl border border-slate-200/60 dark:border-white/5 overflow-hidden shadow-[0_8px_30px_rgb(0,0,0,0.01)] transition-all">
+                <div className="bg-white dark:bg-white/[0.03] rounded-lg border border-slate-200/60 dark:border-white/5 overflow-hidden transition-all">
                   <table className="w-full text-left text-sm border-collapse">
                     <thead className="bg-slate-50 dark:bg-black/20 border-b border-slate-100 dark:border-white/5">
                       <tr className="text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
@@ -930,7 +927,7 @@ export default function Dashboard() {
                           <td className="px-6 py-4">
                             <div className="flex flex-wrap gap-1.5">
                               {s.attached_documents.map(d => (
-                                <span key={d.id} className="text-[9px] font-mono bg-indigo-500/5 text-indigo-600 dark:text-indigo-400 px-2.5 py-0.5 rounded font-medium border border-indigo-500/10 truncate max-w-[140px]">
+                                <span key={d.id} className="text-[9px] font-mono bg-black/[0.04] text-slate-900 dark:text-slate-200 px-2.5 py-0.5 rounded font-medium border border-black/10 truncate max-w-[140px]">
                                   {d.filename}
                                 </span>
                               ))}
@@ -946,7 +943,7 @@ export default function Dashboard() {
                             </button>
                             <button 
                               onClick={() => navigate(`/session/${s.id}`)}
-                              className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:opacity-85"
+                              className="text-xs font-bold text-slate-900 dark:text-slate-200 hover:opacity-85"
                             >
                               Join Call
                             </button>
@@ -971,7 +968,7 @@ export default function Dashboard() {
             <div className="space-y-6 max-w-5xl">
               <div className="flex justify-between items-end">
                 <div>
-                  <h2 className="text-4xl font-serif text-slate-900 dark:text-white tracking-tight">CVs & Resumes</h2>
+                  <h2 className="text-4xl font-display text-slate-900 dark:text-white tracking-tight">CVs & Resumes</h2>
                   <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Upload resumes. The AI uses this context to remember who is giving the interview.</p>
                 </div>
                 <label className={`px-4.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-950 text-white dark:bg-white dark:text-slate-950 hover:opacity-90 cursor-pointer transition-all hover:scale-[1.02] ${
@@ -983,16 +980,16 @@ export default function Dashboard() {
               </div>
 
               {resumes.length === 0 ? (
-                <div className="p-16 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-3xl bg-white/50 dark:bg-[#0B0F19]/50 backdrop-blur-md text-slate-400 dark:text-slate-500">
+                <div className="p-16 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-lg bg-white dark:bg-white/[0.03] text-slate-400 dark:text-slate-500">
                   <svg className="w-12 h-12 mx-auto mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                   <p className="font-semibold text-sm">No resumes uploaded yet.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {resumes.map(r => (
-                    <div key={r.id} className="p-6 rounded-3xl bg-white/70 dark:bg-[#0B0F19]/50 backdrop-blur-md border border-slate-200/60 dark:border-white/5 flex flex-col justify-between space-y-5 shadow-sm hover:border-indigo-500/20 transition-all duration-300">
+                    <div key={r.id} className="p-6 rounded-lg bg-white dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 flex flex-col justify-between space-y-5 hover:border-black/15 transition-all duration-300">
                       <div className="flex items-start space-x-3.5">
-                        <div className="p-3 bg-indigo-500/5 text-indigo-600 dark:text-indigo-400 rounded-2xl border border-indigo-500/10">
+                        <div className="p-3 bg-black/[0.04] text-slate-900 dark:text-slate-200 rounded-2xl border border-black/10">
                           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                         </div>
                         <div className="min-w-0">
@@ -1001,7 +998,7 @@ export default function Dashboard() {
                         </div>
                       </div>
                       <div className="flex items-center justify-between border-t border-slate-100 dark:border-white/5 pt-4">
-                        <button onClick={() => handleOpenResumeEditor(r)} className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:opacity-85">Edit Details</button>
+                        <button onClick={() => handleOpenResumeEditor(r)} className="text-xs font-bold text-slate-900 dark:text-slate-200 hover:opacity-85">Edit Details</button>
                         <button onClick={() => handleDeleteDocument(r.id)} className="text-xs font-bold text-red-500 hover:opacity-85">Delete</button>
                       </div>
                     </div>
@@ -1016,7 +1013,7 @@ export default function Dashboard() {
             <div className="space-y-6 max-w-5xl">
               <div className="flex justify-between items-end">
                 <div>
-                  <h2 className="text-4xl font-serif text-slate-900 dark:text-white tracking-tight">Documents</h2>
+                  <h2 className="text-4xl font-display text-slate-900 dark:text-white tracking-tight">Documents</h2>
                   <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Upload reference sheets, guides, or cheat sheets for the AI model.</p>
                 </div>
                 <label className={`px-4.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-950 text-white dark:bg-white dark:text-slate-950 hover:opacity-90 cursor-pointer transition-all hover:scale-[1.02] ${
@@ -1028,14 +1025,14 @@ export default function Dashboard() {
               </div>
 
               {regularDocs.length === 0 ? (
-                <div className="p-16 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-3xl bg-white/50 dark:bg-[#0B0F19]/50 backdrop-blur-md text-slate-400 dark:text-slate-500">
+                <div className="p-16 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-lg bg-white dark:bg-white/[0.03] text-slate-400 dark:text-slate-500">
                   <svg className="w-12 h-12 mx-auto mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
                   <p className="font-semibold text-sm">No documents uploaded yet.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {regularDocs.map(d => (
-                    <div key={d.id} className="p-6 rounded-3xl bg-white/70 dark:bg-[#0B0F19]/50 backdrop-blur-md border border-slate-200/60 dark:border-white/5 flex flex-col justify-between space-y-5 shadow-sm hover:border-emerald-500/20 transition-all duration-300">
+                    <div key={d.id} className="p-6 rounded-lg bg-white dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 flex flex-col justify-between space-y-5 hover:border-black/15 transition-all duration-300">
                       <div className="flex items-start space-x-3.5">
                         <div className="p-3 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400 rounded-2xl border border-emerald-500/10">
                           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" /></svg>
@@ -1061,12 +1058,12 @@ export default function Dashboard() {
 
       {/* START SESSION MODAL */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-lg bg-white dark:bg-[#0A0D1A] border border-slate-200 dark:border-white/10 rounded-3xl overflow-hidden shadow-2xl p-6.5 space-y-6 transition-all duration-300">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-black/60 ">
+          <div className="w-full max-w-lg bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-white/10 rounded-lg overflow-hidden shadow-lg p-6.5 space-y-6 transition-all duration-300">
             
             {/* Modal Title */}
             <div className="flex items-center justify-between">
-              <h3 className="text-2xl font-serif text-slate-900 dark:text-white">Start Interview Session</h3>
+              <h3 className="text-2xl font-display text-slate-900 dark:text-white">Start Interview Session</h3>
               <button 
                 onClick={() => setIsModalOpen(false)}
                 className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
@@ -1084,7 +1081,7 @@ export default function Dashboard() {
                   value={sessionCompany}
                   onChange={e => setSessionCompany(e.target.value)}
                   placeholder="e.g. Google, Microsoft..."
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all placeholder-slate-400"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50 focus:border-slate-950 transition-all placeholder-slate-400"
                 />
               </div>
 
@@ -1095,7 +1092,7 @@ export default function Dashboard() {
                   onChange={e => setSessionJD(e.target.value)}
                   placeholder="Paste the job description or requirements here..."
                   rows={3}
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all placeholder-slate-400"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50 focus:border-slate-950 transition-all placeholder-slate-400"
                 />
               </div>
 
@@ -1106,7 +1103,7 @@ export default function Dashboard() {
                   onChange={e => setCustomInstructions(e.target.value)}
                   placeholder="e.g. 'Answer concisely, act as a senior developer, focus on cloud security...'"
                   rows={2}
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all placeholder-slate-400"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50 focus:border-slate-950 transition-all placeholder-slate-400"
                 />
               </div>
 
@@ -1125,19 +1122,19 @@ export default function Dashboard() {
                 {documents.length === 0 ? (
                   <p className="text-xs text-slate-400 italic">No documents available to attach. Upload resumes/documents first.</p>
                 ) : (
-                  <div className="max-h-36 overflow-y-auto space-y-1.5 p-2 rounded-xl bg-slate-50/50 dark:bg-[#0B0F19]/20 border border-slate-200 dark:border-white/5">
+                  <div className="max-h-36 overflow-y-auto space-y-1.5 p-2 rounded-xl bg-slate-50 dark:bg-[#0B0F19]/20 border border-slate-200 dark:border-white/5">
                     {documents.map(d => (
-                      <label key={d.id} className="flex items-center space-x-3 text-xs p-2 rounded-lg hover:bg-slate-100/50 dark:hover:bg-white/5 cursor-pointer transition-colors">
+                      <label key={d.id} className="flex items-center space-x-3 text-xs p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer transition-colors">
                         <input 
                           type="checkbox" 
                           checked={attachedDocs.includes(d.id)}
                           onChange={() => toggleDocAttachment(d.id)}
-                          className="rounded text-indigo-500 focus:ring-indigo-500"
+                          className="rounded text-slate-700 focus:ring-slate-500"
                         />
                         <span className="truncate text-slate-800 dark:text-slate-300 font-semibold">{d.filename}</span>
                         <span className={`text-[8px] font-mono uppercase font-bold ml-auto px-1.5 py-0.5 rounded border ${
                           d.file_type === 'resume' 
-                            ? 'bg-indigo-500/5 text-indigo-600 dark:text-indigo-400 border-indigo-500/10' 
+                            ? 'bg-black/[0.04] text-slate-900 dark:text-slate-200 border-black/10' 
                             : 'bg-emerald-500/5 text-emerald-600 dark:text-emerald-400 border-emerald-500/10'
                         }`}>
                           {d.file_type}
@@ -1171,11 +1168,11 @@ export default function Dashboard() {
 
       {/* RESUME DETAILS EDITOR MODAL */}
       {isResumeModalOpen && selectedResume && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-2xl bg-white dark:bg-[#0A0D1A] border border-slate-200 dark:border-white/10 rounded-3xl overflow-hidden shadow-2xl p-6.5 space-y-6 transition-all duration-300">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-black/60 ">
+          <div className="w-full max-w-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-white/10 rounded-lg overflow-hidden shadow-lg p-6.5 space-y-6 transition-all duration-300">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-2xl font-serif text-slate-900 dark:text-white">Edit Candidate CV Details</h3>
+                <h3 className="text-2xl font-display text-slate-900 dark:text-white">Edit Candidate CV Details</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono">CV: {selectedResume.filename}</p>
               </div>
               <button 
@@ -1193,7 +1190,7 @@ export default function Dashboard() {
                   type="text" 
                   value={editResumeForm.name} 
                   onChange={e => setEditResumeForm(prev => ({ ...prev, name: e.target.value }))}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50"
                 />
               </div>
               <div className="space-y-1.5">
@@ -1202,7 +1199,7 @@ export default function Dashboard() {
                   type="email" 
                   value={editResumeForm.email} 
                   onChange={e => setEditResumeForm(prev => ({ ...prev, email: e.target.value }))}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50"
                 />
               </div>
               <div className="space-y-1.5">
@@ -1211,7 +1208,7 @@ export default function Dashboard() {
                   type="text" 
                   value={editResumeForm.phone} 
                   onChange={e => setEditResumeForm(prev => ({ ...prev, phone: e.target.value }))}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50"
                 />
               </div>
               <div className="space-y-1.5">
@@ -1220,7 +1217,7 @@ export default function Dashboard() {
                   type="text" 
                   value={editResumeForm.skills} 
                   onChange={e => setEditResumeForm(prev => ({ ...prev, skills: e.target.value }))}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50"
                 />
               </div>
               <div className="col-span-2 space-y-1.5">
@@ -1229,7 +1226,7 @@ export default function Dashboard() {
                   value={editResumeForm.summary} 
                   onChange={e => setEditResumeForm(prev => ({ ...prev, summary: e.target.value }))}
                   rows={2}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50"
                 />
               </div>
               <div className="col-span-2 space-y-1.5">
@@ -1238,7 +1235,7 @@ export default function Dashboard() {
                   value={editResumeForm.experience} 
                   onChange={e => setEditResumeForm(prev => ({ ...prev, experience: e.target.value }))}
                   rows={3}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50"
                 />
               </div>
               <div className="col-span-2 space-y-1.5">
@@ -1247,7 +1244,7 @@ export default function Dashboard() {
                   value={editResumeForm.projects} 
                   onChange={e => setEditResumeForm(prev => ({ ...prev, projects: e.target.value }))}
                   rows={3}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50"
                 />
               </div>
               <div className="col-span-2 space-y-1.5">
@@ -1256,7 +1253,7 @@ export default function Dashboard() {
                   value={editResumeForm.education} 
                   onChange={e => setEditResumeForm(prev => ({ ...prev, education: e.target.value }))}
                   rows={2}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50"
                 />
               </div>
             </div>
@@ -1270,7 +1267,7 @@ export default function Dashboard() {
               </button>
               <button 
                 onClick={handleSaveResumeDetails}
-                className="px-6 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500 transition-all hover:scale-[1.02]"
+                className="px-6 py-2.5 rounded-xl text-xs font-semibold bg-slate-950 text-white hover:bg-slate-800 transition-all hover:scale-[1.02]"
               >
                 Save Extracted Data
               </button>
@@ -1281,11 +1278,11 @@ export default function Dashboard() {
 
       {/* SESSION TRANSCRIPT & SUMMARY MODAL */}
       {isTranscriptModalOpen && selectedSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-3xl bg-white dark:bg-[#0A0D1A] border border-slate-200 dark:border-white/10 rounded-3xl overflow-hidden shadow-2xl p-6.5 space-y-6 transition-all duration-300">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-black/60 ">
+          <div className="w-full max-w-3xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-white/10 rounded-lg overflow-hidden shadow-lg p-6.5 space-y-6 transition-all duration-300">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-2xl font-serif text-slate-900 dark:text-white">Session logs: {selectedSession.company}</h3>
+                <h3 className="text-2xl font-display text-slate-900 dark:text-white">Session logs: {selectedSession.company}</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono">{new Date(selectedSession.created_at).toLocaleString()}</p>
               </div>
               <button 
@@ -1309,8 +1306,8 @@ export default function Dashboard() {
                     {sessionTranscript.map((msg, idx) => (
                       <div key={idx} className={`p-3 rounded-2xl text-xs space-y-1 border ${
                         msg.role === 'interviewer'
-                          ? 'bg-slate-100/50 dark:bg-white/5 border-slate-200/50 dark:border-white/5 text-slate-800 dark:text-slate-200'
-                          : 'bg-indigo-500/5 border-indigo-500/10 text-slate-800 dark:text-indigo-200'
+                          ? 'bg-slate-100 dark:bg-white/5 border-slate-200/50 dark:border-white/5 text-slate-800 dark:text-slate-200'
+                          : 'bg-black/[0.04] border-black/10 text-slate-800 dark:text-slate-300'
                       }`}>
                         <span className="text-[9px] font-mono font-bold uppercase tracking-wider block opacity-70">
                           {msg.role === 'interviewer' ? 'Interviewer Query' : 'Copilot Suggestion'}
@@ -1327,7 +1324,7 @@ export default function Dashboard() {
                 <div className="space-y-3 flex-1">
                   <h4 className="text-[10px] font-bold font-mono text-slate-400 dark:text-slate-500 uppercase tracking-widest font-semibold">Session Summary</h4>
                   {selectedSession.summary ? (
-                    <div className="p-3.5 rounded-2xl bg-indigo-500/5 border border-indigo-500/10 text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap max-h-[220px] overflow-y-auto">
+                    <div className="p-3.5 rounded-2xl bg-black/[0.04] border border-black/10 text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap max-h-[220px] overflow-y-auto">
                       {selectedSession.summary}
                     </div>
                   ) : (
@@ -1341,7 +1338,7 @@ export default function Dashboard() {
                     <select
                       value={summaryModel}
                       onChange={e => setSummaryModel(e.target.value)}
-                      className="w-full text-xs bg-slate-50 dark:bg-[#0B0F19]/40 border border-slate-200 dark:border-white/10 rounded-xl p-2 text-slate-900 dark:text-indigo-300 font-semibold focus:outline-none"
+                      className="w-full text-xs bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl p-2 text-slate-900 dark:text-slate-400 font-semibold focus:outline-none"
                     >
                       {availableModels.map(m => (
                         <option key={m.id} value={m.id}>{m.name}</option>
@@ -1379,7 +1376,7 @@ export default function Dashboard() {
                       value={notesTemplate}
                       onChange={(e) => setNotesTemplate(e.target.value)}
                       aria-label="Notes template"
-                      className="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs normal-case tracking-normal font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                      className="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs normal-case tracking-normal font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-500/50"
                     >
                       <option value="interview">Interview</option>
                       <option value="meeting">Meeting</option>
@@ -1399,7 +1396,7 @@ export default function Dashboard() {
                   <button
                     onClick={handleGenerateNotes}
                     disabled={isGeneratingNotes || sessionTranscript.length === 0}
-                    className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-950 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                   >
                     {isGeneratingNotes ? 'Generating…' : sessionNotes ? 'Regenerate notes' : 'Generate notes'}
                   </button>
@@ -1488,7 +1485,7 @@ export default function Dashboard() {
                 placeholder="Jot down thoughts during or after the call…"
                 rows={4}
                 aria-label="Session notepad"
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 placeholder-slate-400"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50 placeholder-slate-400"
               />
               <p className="text-[11px] text-slate-400 dark:text-slate-500">
                 {notepadNote || 'Drafts are saved on this device automatically, per session.'}

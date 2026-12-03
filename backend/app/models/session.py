@@ -25,6 +25,11 @@ class InterviewSession(Base):
     # prose summary so generating one no longer overwrites the other.
     mode = Column(String, default="technical_interview", nullable=True)
     meeting_notes = Column(Text, nullable=True)
+    # F26: ids of named reusable skills attached to this session. The
+    # skills' instructions are appended to custom_instructions at answer
+    # time (see app.api.stream.manual_generate_answer). Stored as a JSON
+    # list of skill ids; a deleted skill id is ignored on read.
+    skill_ids = Column(JSON, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     
     # Relationships

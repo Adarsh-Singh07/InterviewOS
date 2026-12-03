@@ -18,6 +18,16 @@
  * Selective-crop capture is a later increment: this is a full-screen
  * capture of the primary display. See README.
  *
+ * Window capture IS supported: `desktopCapturer.getSources` returns
+ * `window` sources too, so `captureScreen` accepts `sourceId` to
+ * capture a specific window instead of the primary screen, and
+ * `region` ({x, y, width, height}, in captured-image pixels) to crop
+ * the result. `listWindowSources()` / `listCaptureSources()` expose
+ * the pickers. Window capture needs the same Screen Recording
+ * permission on macOS; on some Linux compositors window thumbnails
+ * may come back empty, in which case capture returns ok:false with a
+ * clear error instead of a blank image.
+ *
  * Capture uses `desktopCapturer.getSources({ types: ['screen'] })`,
  * which returns a thumbnail NativeImage per display — no extra window
  * or getUserMedia dance is needed for a still image.
@@ -68,22 +78,28 @@ async function postToVision(apiUrl, { sessionId, imageBase64, token }) {
 }
 
 /**
- * Capture the primary screen.
+ * Capture a screen or a window.
  *
  * @param {object} opts
  * @param {string} opts.apiUrl    backend base URL (for the vision POST)
  * @param {string} [opts.sessionId] current InterviewOS session id
  * @param {string} [opts.token]   user JWT, forwarded as Bearer if given
  * @param {boolean} [opts.sendToBackend=true] set false to skip the vision POST
+ * @param {string} [opts.sourceId] desktopCapturer source id (from
+ *   listCaptureSources); default is the primary screen. Window ids
+ *   look like `window:<id>:<pid>`, screen ids like `screen:<id>:<n>`.
+ * @param {object} [opts.region] crop { x, y, width, height } in
+ *   captured-image pixels (scale from the thumbnail you displayed).
+ *   Out-of-bounds values are clamped; a region with no overlap fails.
  * @returns {Promise<object>} { ok, thumbnailDataUrl, width, height,
- *   displayId, vision } — ok:false with `error` when no screen source
- *   could be captured at all.
+ *   displayId, sourceId, sourceKind ('screen'|'window'), region,
+ *   vision } — ok:false with `error` when nothing could be captured.
  */
-async function captureScreen({ apiUrl, sessionId, token, sendToBackend = true }) {
+async function captureScreen({ apiUrl, sessionId, token, sendToBackend = true, sourceId, region }) {
   let sources;
   try {
     sources = await desktopCapturer.getSources({
-      types: ['screen'],
+      types: ['screen', 'window'],
       thumbnailSize: { width: FULL_MAX_WIDTH, height: FULL_MAX_HEIGHT },
     });
   } catch (err) {
@@ -92,12 +108,40 @@ async function captureScreen({ apiUrl, sessionId, token, sendToBackend = true })
   if (!sources || sources.length === 0) {
     return { ok: false, error: 'No screen source available (Screen Recording permission may be missing).' };
   }
-  // First source is the primary display in practice; sources carry a
-  // display_id the caller can use to pick a different display later.
-  const source = sources[0];
-  const fullImage = source.thumbnail;
+  let source = null;
+  if (sourceId) {
+    source = sources.find((s) => s.id === sourceId) || null;
+    if (!source) {
+      return { ok: false, error: `No capture source with id ${sourceId} (it may have closed).` };
+    }
+  } else {
+    // Default: primary screen (first screen source), as before.
+    source = sources.find((s) => s.id.startsWith('screen:')) || sources[0];
+  }
+  let fullImage = source.thumbnail;
   if (!fullImage || fullImage.isEmpty()) {
-    return { ok: false, error: 'Captured screen image is empty.' };
+    return {
+      ok: false,
+      error: `Captured image for "${source.name || source.id}" is empty (the window may have closed, or Screen Recording permission is missing).`,
+    };
+  }
+
+  // Optional region crop, in captured-image pixels.
+  let appliedRegion = null;
+  if (region) {
+    const size = fullImage.getSize();
+    const x = Math.max(0, Math.floor(Number(region.x) || 0));
+    const y = Math.max(0, Math.floor(Number(region.y) || 0));
+    const width = Math.min(Math.floor(Number(region.width) || 0), size.width - x);
+    const height = Math.min(Math.floor(Number(region.height) || 0), size.height - y);
+    if (width <= 0 || height <= 0) {
+      return { ok: false, error: `Crop region ${JSON.stringify(region)} does not overlap the ${size.width}x${size.height} capture.` };
+    }
+    fullImage = fullImage.crop({ x, y, width, height });
+    if (!fullImage || fullImage.isEmpty()) {
+      return { ok: false, error: 'Cropped image is empty.' };
+    }
+    appliedRegion = { x, y, width, height };
   }
 
   const fullPng = fullImage.toPNG();
@@ -128,6 +172,9 @@ async function captureScreen({ apiUrl, sessionId, token, sendToBackend = true })
     height: size.height,
     displayId: source.display_id || null,
     displayName: source.name || null,
+    sourceId: source.id,
+    sourceKind: source.id.startsWith('window:') ? 'window' : 'screen',
+    region: appliedRegion,
     vision,
   };
 }
@@ -140,10 +187,32 @@ async function listScreenSources() {
   });
   return sources.map((s) => ({
     id: s.id,
+    kind: 'screen',
     name: s.name,
     displayId: s.display_id || null,
     thumbnailDataUrl: s.thumbnail && !s.thumbnail.isEmpty() ? s.thumbnail.toDataURL() : null,
   }));
 }
 
-module.exports = { captureScreen, listScreenSources, postToVision };
+/** List the available window sources (for the window-capture picker). */
+async function listWindowSources() {
+  const sources = await desktopCapturer.getSources({
+    types: ['window'],
+    thumbnailSize: { width: 320, height: 180 },
+  });
+  return sources.map((s) => ({
+    id: s.id,
+    kind: 'window',
+    name: s.name,
+    displayId: s.display_id || null,
+    thumbnailDataUrl: s.thumbnail && !s.thumbnail.isEmpty() ? s.thumbnail.toDataURL() : null,
+  }));
+}
+
+/** List screens and windows together, each tagged with `kind`. */
+async function listCaptureSources() {
+  const [screens, windows] = await Promise.all([listScreenSources(), listWindowSources()]);
+  return [...screens, ...windows];
+}
+
+module.exports = { captureScreen, listScreenSources, listWindowSources, listCaptureSources, postToVision };

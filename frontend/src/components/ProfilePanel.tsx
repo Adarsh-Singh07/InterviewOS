@@ -93,10 +93,10 @@ export default function ProfilePanel({ token }: { token: string | null }) {
   const hasFacts = profile && (profile.skills?.length || profile.experience?.length || profile.projects?.length || profile.education?.length || profile.summary);
 
   return (
-    <div className="p-7 rounded-3xl bg-white/70 dark:bg-[#0B0F19]/50 backdrop-blur-md border border-slate-200/60 dark:border-white/5 shadow-[0_8px_30px_rgb(0,0,0,0.02)] space-y-5">
+    <div className="p-7 rounded-lg bg-white dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 space-y-5">
       <div className="flex items-center justify-between">
         <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-mono">Your profile</h4>
-        <span className="text-[10px] font-mono bg-indigo-500/5 text-indigo-600 dark:text-indigo-400 px-2.5 py-1 rounded-md font-semibold border border-indigo-500/10">
+        <span className="text-[10px] font-mono bg-black/[0.04] text-slate-900 dark:text-slate-200 px-2.5 py-1 rounded-md font-semibold border border-black/10">
           From resume + GitHub
         </span>
       </div>
@@ -122,7 +122,7 @@ export default function ProfilePanel({ token }: { token: string | null }) {
               <h5 className="text-[10px] font-bold font-mono text-slate-400 uppercase tracking-wider mb-2">Skills</h5>
               <div className="flex flex-wrap gap-1.5">
                 {profile.skills.map((s, i) => (
-                  <span key={i} className="text-[11px] font-mono bg-indigo-500/5 text-indigo-600 dark:text-indigo-400 px-2.5 py-1 rounded-md border border-indigo-500/10">{s}</span>
+                  <span key={i} className="text-[11px] font-mono bg-black/[0.04] text-slate-900 dark:text-slate-200 px-2.5 py-1 rounded-md border border-black/10">{s}</span>
                 ))}
               </div>
             </div>
@@ -158,7 +158,7 @@ export default function ProfilePanel({ token }: { token: string | null }) {
                 {profile.repos.map((r, i) => (
                   <li key={i} className="flex items-center justify-between gap-3 text-sm">
                     {r.url ? (
-                      <a href={r.url} target="_blank" rel="noreferrer" className="font-mono text-[12px] text-indigo-600 dark:text-indigo-400 hover:underline truncate">{r.name}</a>
+                      <a href={r.url} target="_blank" rel="noreferrer" className="font-mono text-[12px] text-slate-900 dark:text-slate-200 hover:underline truncate">{r.name}</a>
                     ) : (
                       <span className="font-mono text-[12px] text-slate-700 dark:text-slate-300 truncate">{r.name}</span>
                     )}

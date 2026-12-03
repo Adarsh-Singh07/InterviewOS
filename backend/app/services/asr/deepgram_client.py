@@ -170,15 +170,17 @@ class ASRClient:
             # Receive audio from frontend and send to Deepgram.
             # _receive_audio accepts binary mic frames and JSON
             # channel-tagged system-audio frames (F4); a disconnect
-            # ends the loop cleanly instead of raising.
+            # ends the loop cleanly instead of raising. The channel tag
+            # only moves on a non-empty chunk: an empty keepalive frame
+            # must not re-tag the transcript that follows it.
             try:
                 while True:
                     chunk = await _receive_audio(websocket)
                     if chunk is None:
                         break
                     data, channel = chunk
-                    channel_state["current"] = channel
                     if data:
+                        channel_state["current"] = channel
                         await dg_connection.send(data)
             except Exception:
                 pass # Client disconnected
@@ -223,7 +225,8 @@ class ASRClient:
                     if chunk is None:
                         break
                     data, channel = chunk
-                    last_channel = channel
+                    if data:
+                        last_channel = channel
                     audio.extend(data)
                 except asyncio.TimeoutError:
                     pass
@@ -343,7 +346,8 @@ class ASRClient:
                     if chunk is None:
                         break
                     data, channel = chunk
-                    last_channel = channel
+                    if data:
+                        last_channel = channel
                     audio.extend(data)
                 except asyncio.TimeoutError:
                     pass  # No audio in the window; flush below if due.

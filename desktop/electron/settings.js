@@ -41,10 +41,12 @@ const DEFAULT_SETTINGS = Object.freeze({
     // macOS only: hide the app from the Dock while undetectable.
     hideDock: true,
     // Windows only: hide from the taskbar tray area while undetectable.
-    // This app creates no tray icon of its own, so today this is
-    // covered by setSkipTaskbar(true); the flag is kept so a future
-    // tray icon can honour it. Accepted, stored, currently a no-op
-    // beyond skip-taskbar.
+    // The app creates a tray icon ONLY when this is false
+    // (see stealth.js: applyTrayVisibility); with the default true no
+    // tray icon exists at all, and flipping the flag destroys /
+    // creates the icon live. There is no Electron API to hide another
+    // app's tray icons — owning the icon's existence is the whole
+    // implementation.
     hideTray: true,
   }),
   shortcuts: Object.freeze({
@@ -56,11 +58,12 @@ const DEFAULT_SETTINGS = Object.freeze({
   }),
   dictation: Object.freeze({
     enabled: false,
-    // Reserved: typing the dictated text into the foreground app needs
-    // a native key sender, which this app deliberately does not ship.
-    // The clipboard write is the mechanism; the user pastes with
-    // Ctrl/Cmd+V. The flag is stored so the setting survives, but
-    // setting it true changes nothing today — see README.
+    // When true, after every clipboard write the main process also
+    // simulates a paste keystroke (Cmd/Ctrl+V) in the focused app,
+    // via an OS helper (osascript on macOS, PowerShell SendKeys on
+    // Windows, xdotool on Linux — see dictation.js for the limits).
+    // Focus the target app first; a failed paste never fails the
+    // append, and the clipboard text is still there for manual paste.
     autoPaste: false,
   }),
   meetingDetection: Object.freeze({

@@ -10,7 +10,12 @@
  * Pairing: the server generates a random per-start token. The desktop
  * UI shows a QR code (dependency-free encoder in qr.js) for
  * `http://<lan-ip>:<port>/?token=<token>`; the phone page requires
- * that token on every request.
+ * that token on every request (compared in constant time). The LAN IP
+ * is the first non-virtual interface address (Docker / VPN / VM
+ * interfaces are skipped when a real LAN interface exists); when no
+ * LAN address exists at all, `getState().lanReachable` is false and
+ * the pairing URL is a localhost URL no phone can reach — the UI
+ * should warn instead of showing a QR that can never scan.
  *
  * Phone page capabilities:
  *   - shows the latest answer text streamed from the desktop session
@@ -31,14 +36,41 @@ const os = require('os');
 const crypto = require('crypto');
 const { encodeQr, qrToSvg } = require('./qr');
 
-function getLanIp() {
+// Interface names that are (almost) never the Wi-Fi/LAN the phone is
+// on: Docker, VMs, VPN tunnels, bridges. getLanIp() prefers a
+// non-virtual interface and only falls back to these when nothing
+// else exists — previously it returned the first non-internal IPv4
+// address, which on a machine with Docker/VPN running was often a
+// virtual interface the phone cannot reach.
+const VIRTUAL_IFACE_RE = /^(docker|veth|br-|tun|tap|vmnet|vboxnet|virbr|wg|tailscale|utun|ppp)/i;
+
+/** All non-internal IPv4 interfaces, each tagged virtual or not. */
+function getLanIpCandidates() {
+  const out = [];
   const interfaces = os.networkInterfaces();
-  for (const list of Object.values(interfaces)) {
+  for (const [name, list] of Object.entries(interfaces)) {
     for (const entry of list || []) {
-      if (entry.family === 'IPv4' && !entry.internal) return entry.address;
+      if (entry.family === 'IPv4' && !entry.internal) {
+        out.push({ address: entry.address, name, virtual: VIRTUAL_IFACE_RE.test(name) });
+      }
     }
   }
-  return '127.0.0.1';
+  return out;
+}
+
+function getLanIp() {
+  const candidates = getLanIpCandidates();
+  const pick = candidates.find((c) => !c.virtual) || candidates[0];
+  return pick ? pick.address : '127.0.0.1';
+}
+
+/** Constant-time token comparison (avoids leaking the token by timing). */
+function tokensMatch(provided, expected) {
+  if (typeof provided !== 'string' || typeof expected !== 'string') return false;
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
 }
 
 function escapeHtml(value) {
@@ -131,11 +163,18 @@ class PhoneMirror {
   }
 
   getState() {
+    const lanIp = getLanIp();
     return {
       running: this.running,
       port: this.port,
       pairingUrl: this.getPairingUrl(),
       hasQr: this.getPairingQrSvg() !== null,
+      // False when no LAN address exists: the pairing URL is then a
+      // localhost URL no phone can reach, and the UI should say so
+      // instead of showing a QR that can never scan.
+      lanReachable: lanIp !== '127.0.0.1',
+      lanIp,
+      lanIpCandidates: getLanIpCandidates(),
       latestAnswerLength: this.latestAnswer.length,
       sessionId: this.sessionId,
     };
@@ -178,7 +217,7 @@ class PhoneMirror {
   handleRequest(req, res) {
     const url = new URL(req.url, 'http://localhost');
     const token = url.searchParams.get('token');
-    if (token !== this.token) {
+    if (!tokensMatch(token, this.token)) {
       res.writeHead(401, { 'Content-Type': 'text/plain' });
       res.end('Unauthorized — pair from the desktop app to get a fresh link.');
       return;
@@ -209,4 +248,4 @@ class PhoneMirror {
   }
 }
 
-module.exports = { PhoneMirror, getLanIp };
+module.exports = { PhoneMirror, getLanIp, getLanIpCandidates, tokensMatch };

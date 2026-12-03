@@ -147,21 +147,18 @@ export default function Admin() {
   return (
     <div className={`${theme} min-h-screen overflow-x-hidden relative`}>
       {/* Background Noise and Ambience */}
-      <div className="noise-overlay" />
-      <div className="absolute top-[-20%] right-[-10%] w-[600px] h-[600px] rounded-full bg-gradient-to-br from-indigo-500/5 to-purple-500/0 blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-gradient-to-tr from-emerald-500/5 to-indigo-500/0 blur-[100px] pointer-events-none" />
 
-      <div className="min-h-screen bg-[#FCFAF6] dark:bg-[#060814] text-slate-800 dark:text-slate-100 font-sans transition-colors duration-300 p-8 lg:p-12 relative z-10">
+      <div className="min-h-screen bg-white dark:bg-[#0A0A0A] text-slate-800 dark:text-slate-100 font-sans transition-colors duration-300 p-8 lg:p-12 relative z-10">
         
         <header className="max-w-6xl mx-auto flex items-center justify-between mb-12">
           <div>
-            <h1 className="text-4xl font-serif text-slate-900 dark:text-white tracking-tight">Admin System</h1>
+            <h1 className="text-4xl font-display text-slate-900 dark:text-white tracking-tight">Admin System</h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 font-medium">Configure user minute limits, model permissions, and global restrictions.</p>
           </div>
           <div className="flex items-center space-x-4">
             <button 
               onClick={handleThemeToggle}
-              className="p-2.5 rounded-xl bg-white/50 dark:bg-white/5 border border-slate-200/60 dark:border-white/5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 transition-all"
+              className="p-2.5 rounded-xl bg-white dark:bg-white/5 border border-slate-200/60 dark:border-white/5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 transition-all"
               title="Toggle Theme"
             >
               {theme === 'dark' ? (
@@ -178,7 +175,7 @@ export default function Admin() {
 
         <main className="max-w-6xl mx-auto space-y-6">
           {users.length === 0 ? (
-            <div className="p-16 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-3xl bg-white/50 dark:bg-[#0B0F19]/50 backdrop-blur-md text-slate-400 dark:text-slate-500">
+            <div className="p-16 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-lg bg-white dark:bg-white/[0.03] text-slate-400 dark:text-slate-500">
               <p className="font-semibold text-sm">No registered users found.</p>
             </div>
           ) : (
@@ -188,7 +185,7 @@ export default function Admin() {
                 const usedMin = Math.round((u.quotas?.transcription_minutes_used ?? 0) * 10) / 10;
                 
                 return (
-                  <div key={u.id} className="p-6 rounded-3xl bg-white/70 dark:bg-[#0B0F19]/50 backdrop-blur-md border border-slate-200/60 dark:border-white/5 shadow-sm hover:border-indigo-500/10 transition-all flex flex-col md:flex-row md:items-center justify-between gap-6">
+                  <div key={u.id} className="p-6 rounded-lg bg-white dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 hover:border-black/10 transition-all flex flex-col md:flex-row md:items-center justify-between gap-6">
                     
                     {/* Left: User Bio details */}
                     <div className="space-y-2.5 max-w-sm">
@@ -212,7 +209,7 @@ export default function Admin() {
                         <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/5 overflow-hidden">
                           <div 
                             className={`h-full rounded-full transition-all duration-500 ${
-                              usedMin >= limitMin ? 'bg-red-500' : 'bg-indigo-500'
+                              usedMin >= limitMin ? 'bg-red-500' : 'bg-slate-950'
                             }`}
                             style={{ width: `${Math.min((usedMin / limitMin) * 100, 100)}%` }}
                           />
@@ -235,7 +232,7 @@ export default function Admin() {
                               updateUserQuota(u.id, val);
                             }
                           }}
-                          className="w-20 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                          className="w-20 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-slate-500"
                         />
                       </div>
 
@@ -245,7 +242,7 @@ export default function Admin() {
                         <select 
                           value={u.role}
                           onChange={(e) => updateUserRole(u.id, e.target.value)}
-                          className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-xs font-semibold text-slate-900 dark:text-indigo-400 focus:outline-none"
+                          className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-xs font-semibold text-slate-900 dark:text-slate-200 focus:outline-none"
                         >
                           <option value="pending">Pending</option>
                           <option value="trial">Trial</option>
@@ -262,14 +259,14 @@ export default function Admin() {
                           {ALL_MODELS.map(m => {
                             const isAllowed = u.allowed_models === null || u.allowed_models === undefined || u.allowed_models.includes(m.id);
                             return (
-                              <label key={m.id} className="flex items-center space-x-1.5 cursor-pointer text-[10px] font-medium bg-slate-100/60 dark:bg-white/5 px-2.5 py-1 rounded-lg border border-slate-200/50 dark:border-white/5 hover:border-indigo-500/20 select-none">
+                              <label key={m.id} className="flex items-center space-x-1.5 cursor-pointer text-[10px] font-medium bg-slate-100/60 dark:bg-white/5 px-2.5 py-1 rounded-lg border border-slate-200/50 dark:border-white/5 hover:border-black/15 select-none">
                                 <input 
                                   type="checkbox"
                                   checked={isAllowed}
                                   onChange={(e) => toggleUserModel(u.id, m.id, e.target.checked, u.allowed_models)}
-                                  className="rounded text-indigo-500 focus:ring-0 w-3 h-3 cursor-pointer"
+                                  className="rounded text-slate-700 focus:ring-0 w-3 h-3 cursor-pointer"
                                 />
-                                <span className={isAllowed ? 'text-slate-900 dark:text-indigo-300 font-semibold' : 'text-slate-400'}>{m.name}</span>
+                                <span className={isAllowed ? 'text-slate-900 dark:text-slate-400 font-semibold' : 'text-slate-400'}>{m.name}</span>
                               </label>
                             );
                           })}

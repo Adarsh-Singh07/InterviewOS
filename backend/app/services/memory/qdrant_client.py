@@ -49,11 +49,23 @@ _embedding_model = None
 _embedding_model_failed = False
 
 
+class EmbeddingUnavailable(Exception):
+    """Raised when no embedding can be produced.
+
+    The embedding model failed to load (or an embed call failed). Callers
+    must handle this explicitly — there is deliberately no silent
+    fallback vector: a constant dummy vector makes every point look
+    identical, so vector search returns meaningless results while
+    looking healthy. Ingestion skips the affected chunks; search falls
+    back to keyword matching.
+    """
+
+
 def _get_embedding_model():
     """Lazy-load the fastembed model once; return None on any failure.
 
     Never raises: a failed load is remembered so every later call skips
-    retrying and get_embedding() falls back to the dummy vector.
+    retrying and get_embedding() raises EmbeddingUnavailable.
     """
     global _embedding_model, _embedding_model_failed
     if _embedding_model is not None:
@@ -69,7 +81,7 @@ def _get_embedding_model():
         _embedding_model_failed = True
         print(
             f"Warning: could not load embedding model {EMBEDDING_MODEL_NAME} "
-            f"({e}); falling back to dummy vectors"
+            f"({e}); embeddings are unavailable (no dummy fallback)"
         )
         return None
 
@@ -79,26 +91,26 @@ def get_embedding(text: str) -> list[float]:
 
     The model is lazy-loaded on first use so importing this module (and
     starting the app) never downloads a model or crashes when fastembed
-    is missing. On any failure, log a warning and fall back to the dummy
-    constant vector so ingestion/search keep working (without semantics).
+    is missing. Raises :class:`EmbeddingUnavailable` when no embedding
+    can be produced — never a dummy vector.
     """
     model = _get_embedding_model()
-    if model is not None:
-        try:
-            vectors = list(model.embed([text]))
-            if vectors:
-                vector = vectors[0]
-                # fastembed returns numpy arrays; normalise to plain floats.
-                vector = [float(v) for v in vector]
-                if len(vector) == EMBEDDING_DIM:
-                    return vector
-                print(
-                    f"Warning: embedding dim {len(vector)} != {EMBEDDING_DIM}, "
-                    "falling back to dummy vector"
-                )
-        except Exception as e:
-            print(f"Warning: fastembed embedding failed ({e}), using dummy vector")
-    return [0.1] * EMBEDDING_DIM
+    if model is None:
+        raise EmbeddingUnavailable(
+            f"embedding model {EMBEDDING_MODEL_NAME} could not be loaded"
+        )
+    try:
+        vectors = list(model.embed([text]))
+    except Exception as e:
+        raise EmbeddingUnavailable(f"fastembed embedding failed: {e}")
+    if not vectors:
+        raise EmbeddingUnavailable("fastembed returned no vectors")
+    vector = [float(v) for v in vectors[0]]
+    if len(vector) != EMBEDDING_DIM:
+        raise EmbeddingUnavailable(
+            f"embedding dim {len(vector)} != {EMBEDDING_DIM}"
+        )
+    return vector
 
 def chunk_text(text: str, chunk_size: int = 400, overlap: int = 100) -> list[str]:
     """Overlapping semantic-ish chunking (F7).
@@ -127,27 +139,106 @@ def chunk_text(text: str, chunk_size: int = 400, overlap: int = 100) -> list[str
     return chunks
 
 def ingest_document(user_id: int, text: str, source: str, document_id: int = None, session_id: int = None):
+    """Ingest chunked text into the knowledge base.
+
+    Chunks whose embedding fails are skipped (with a warning) instead of
+    being stored under a dummy vector — a stored dummy point poisons
+    later searches. When every chunk fails, nothing is stored.
+    """
     chunks = chunk_text(text)
     points = []
     for chunk in chunks:
-        vector = get_embedding(chunk)
+        try:
+            vector = get_embedding(chunk)
+        except EmbeddingUnavailable as e:
+            print(f"Warning: skipping chunk from {source}, embeddings unavailable: {e}")
+            continue
         points.append(
             models.PointStruct(
                 id=str(uuid.uuid4()),
                 vector=vector,
                 payload={
-                    "user_id": user_id, 
-                    "document_id": document_id, 
-                    "session_id": session_id, 
-                    "text": chunk, 
+                    "user_id": user_id,
+                    "document_id": document_id,
+                    "session_id": session_id,
+                    "text": chunk,
                     "source": source
                 }
             )
         )
+    if not points:
+        print(f"Warning: ingest_document stored nothing for {source} (embeddings unavailable)")
+        return
     client.upsert(
         collection_name=COLLECTION_NAME,
         points=points
     )
+
+
+# The constant vector the old fallback stored for every chunk. Any point
+# carrying exactly this vector is a poisoned row from before the fix;
+# see purge_dummy_vectors().
+_DUMMY_VECTOR = [0.1] * EMBEDDING_DIM
+
+
+def _is_dummy_vector(vector) -> bool:
+    try:
+        values = [float(v) for v in vector]
+    except (TypeError, ValueError):
+        return False
+    return len(values) == EMBEDDING_DIM and all(
+        abs(v - 0.1) < 1e-9 for v in values
+    )
+
+
+def purge_dummy_vectors(limit: int = 1000) -> int:
+    """Delete points stored under the old dummy constant vector.
+
+    Scans the collection (paged) and deletes every point whose vector is
+    exactly [0.1] * 384. Returns the number of points deleted. Real
+    embeddings are dense unit-ish vectors and never equal this constant,
+    so no real point matches. Never raises for an empty collection.
+    """
+    deleted = 0
+    offset = None
+    while deleted < limit:
+        points, offset = client.scroll(
+            collection_name=COLLECTION_NAME,
+            limit=100,
+            offset=offset,
+            with_payload=False,
+            with_vectors=True,
+        )
+        if not points:
+            break
+        dummy_ids = [p.id for p in points if _is_dummy_vector(getattr(p, "vector", None))]
+        if dummy_ids:
+            client.delete(
+                collection_name=COLLECTION_NAME,
+                points_selector=models.PointIdsList(points=dummy_ids),
+            )
+            deleted += len(dummy_ids)
+        if offset is None:
+            break
+    return deleted
+
+
+def _keyword_fallback_search(query_filter, query: str, limit: int) -> list[dict]:
+    """Keyword fallback: term-overlap ranking over the user's points."""
+    from app.services.memory.reranker import keyword_fallback
+
+    try:
+        scrolled, _ = client.scroll(
+            collection_name=COLLECTION_NAME,
+            scroll_filter=query_filter,
+            limit=100,
+            with_payload=True,
+        )
+        candidates = [{"text": p.payload.get("text", ""), "source": p.payload.get("source", "")} for p in scrolled]
+        return keyword_fallback(query, candidates, top_n=limit)
+    except Exception as e:
+        print(f"Warning: keyword fallback failed: {e}")
+        return []
 
 def search_knowledge_base(user_id: int, query: str, session_id: int = None, attached_doc_ids: list[int] = None, limit: int = 5) -> list[dict]:
     """Vector search + lightweight rerank (F7) + keyword fallback.
@@ -156,10 +247,16 @@ def search_knowledge_base(user_id: int, query: str, session_id: int = None, atta
     score, and keeps the top ``limit``. When every vector score is low
     (< 0.3), falls back to term-overlap ranking over a scroll of the
     user's recent points so retrieval still returns something useful.
+    When embeddings are unavailable at all, the vector query is skipped
+    and the keyword fallback runs directly (no dummy-vector query).
     """
-    from app.services.memory.reranker import keyword_fallback, rerank
+    from app.services.memory.reranker import rerank
 
-    query_vector = get_embedding(query)
+    try:
+        query_vector = get_embedding(query)
+    except EmbeddingUnavailable as e:
+        print(f"Warning: embeddings unavailable ({e}); using keyword fallback only")
+        query_vector = None
 
     filter_conditions = [models.FieldCondition(key="user_id", match=models.MatchValue(value=user_id))]
 
@@ -179,6 +276,9 @@ def search_knowledge_base(user_id: int, query: str, session_id: int = None, atta
 
     query_filter = models.Filter(must=filter_conditions)
 
+    if query_vector is None:
+        return _keyword_fallback_search(query_filter, query, limit)
+
     results = client.query_points(
         collection_name=COLLECTION_NAME,
         query=query_vector,
@@ -187,19 +287,9 @@ def search_knowledge_base(user_id: int, query: str, session_id: int = None, atta
     )
     hits = [{"text": hit.payload["text"], "source": hit.payload["source"], "score": hit.score} for hit in results.points]
     if hits and max(h["score"] for h in hits) < 0.3:
-        try:
-            scrolled, _ = client.scroll(
-                collection_name=COLLECTION_NAME,
-                scroll_filter=query_filter,
-                limit=100,
-                with_payload=True,
-            )
-            candidates = [{"text": p.payload.get("text", ""), "source": p.payload.get("source", "")} for p in scrolled]
-            fallback = keyword_fallback(query, candidates, top_n=limit)
-            if fallback:
-                return fallback
-        except Exception as e:
-            print(f"Warning: keyword fallback failed: {e}")
+        fallback = _keyword_fallback_search(query_filter, query, limit)
+        if fallback:
+            return fallback
     return rerank(query, hits, top_n=limit)
 
 # Initialize at startup

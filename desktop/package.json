@@ -10,7 +10,19 @@
       "frontend-dist/**/*",
       "package.json"
     ],
-    "productName": "InterviewOS"
+    "productName": "InterviewOS",
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   },
   "description": "InterviewOS desktop app: a frameless, always-on-top overlay window for the InterviewOS web copilot.",
   "devDependencies": {
@@ -23,6 +35,7 @@
   "scripts": {
     "build": "npm run build:frontend && rm -rf frontend-dist && cp -r ../frontend/dist frontend-dist && electron-builder",
     "build:frontend": "npm run build --prefix ../frontend",
+    "build:win": "VITE_API_URL=https://interviewos.adarshsingh.in VITE_WS_URL=wss://interviewos.adarshsingh.in npm run build --prefix ../frontend && rm -rf frontend-dist && cp -r ../frontend/dist frontend-dist && electron-builder --win --x64",
     "dev": "electron .",
     "pack": "electron-builder --dir",
     "start": "electron ."

@@ -230,7 +230,7 @@ export default function VisionCapture({ token, sessionId, screenContext, onScree
   };
 
   return (
-    <div className="p-4 border-t border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-black/10" onPaste={handlePaste}>
+    <div className="p-4 border-t border-slate-100 dark:border-white/5 bg-slate-50 dark:bg-black/10" onPaste={handlePaste}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-[9px] font-bold font-mono text-slate-400 dark:text-slate-500 uppercase tracking-widest">
           Screen understanding
@@ -242,7 +242,7 @@ export default function VisionCapture({ token, sessionId, screenContext, onScree
             checked={screenContext}
             onChange={(e) => onScreenContextChange(e.target.checked)}
             aria-label="Include screen capture in answer context"
-            className="rounded text-indigo-500 focus:ring-indigo-500"
+            className="rounded text-slate-700 focus:ring-slate-500"
           />
         </label>
       </div>

@@ -81,10 +81,10 @@ export default function DailyBriefCard({ token, sessions }: DailyBriefCardProps)
   const hasAnything = todaysSessions.length > 0 || events.length > 0 || nextActions.length > 0;
 
   return (
-    <div className="p-7 rounded-3xl bg-white/70 dark:bg-[#0B0F19]/50 backdrop-blur-md border border-slate-200/60 dark:border-white/5 shadow-[0_8px_30px_rgb(0,0,0,0.02)] space-y-5">
+    <div className="p-7 rounded-lg bg-white dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 space-y-5">
       <div className="flex items-center justify-between">
         <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest font-mono">Today&apos;s brief</h4>
-        <span className="text-[10px] font-mono bg-indigo-500/5 text-indigo-600 dark:text-indigo-400 px-2.5 py-1 rounded-md font-semibold border border-indigo-500/10">
+        <span className="text-[10px] font-mono bg-black/[0.04] text-slate-900 dark:text-slate-200 px-2.5 py-1 rounded-md font-semibold border border-black/10">
           {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
         </span>
       </div>
@@ -105,7 +105,7 @@ export default function DailyBriefCard({ token, sessions }: DailyBriefCardProps)
                 {todaysSessions.map((s) => (
                   <li key={s.id} className="flex items-center justify-between gap-3 text-sm">
                     <span className="font-semibold text-slate-800 dark:text-white truncate">{s.company}</span>
-                    <button onClick={() => navigate(`/session/${s.id}`)} className="shrink-0 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+                    <button onClick={() => navigate(`/session/${s.id}`)} className="shrink-0 text-xs font-bold text-slate-900 dark:text-slate-200 hover:underline">
                       Open
                     </button>
                   </li>

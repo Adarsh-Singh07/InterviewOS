@@ -24,7 +24,7 @@ function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div className="min-h-screen bg-gray-900 text-white font-sans selection:bg-indigo-500/30">
+        <div className="min-h-screen bg-gray-900 text-white font-sans selection:bg-slate-400/50">
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/" element={<Home />} />
