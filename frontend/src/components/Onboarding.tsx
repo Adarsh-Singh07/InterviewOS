@@ -46,9 +46,9 @@ export default function Onboarding({ onDone }: OnboardingProps) {
   const steps = [
     // 0 — welcome / what it does
     <div key="welcome" className="space-y-4">
-      <h3 className="text-2xl font-serif text-slate-900 dark:text-white">{t('onboarding.welcome')}</h3>
+      <h3 className="text-2xl font-display text-slate-900 dark:text-white">{t('onboarding.welcome')}</h3>
       <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{t('onboarding.welcomeSub')}</p>
-      <div className="p-4 rounded-2xl bg-indigo-500/5 border border-indigo-500/10 space-y-2">
+      <div className="p-4 rounded-2xl bg-black/[0.04] border border-black/10 space-y-2">
         <p className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('onboarding.whatItDoes')}</p>
         <ul className="list-disc pl-5 space-y-1 text-sm text-slate-600 dark:text-slate-300">
           <li>Listens to your interview or meeting and writes down what is said.</li>
@@ -59,7 +59,7 @@ export default function Onboarding({ onDone }: OnboardingProps) {
     </div>,
     // 1 — microphone
     <div key="mic" className="space-y-4">
-      <h3 className="text-2xl font-serif text-slate-900 dark:text-white">{t('onboarding.micTitle')}</h3>
+      <h3 className="text-2xl font-display text-slate-900 dark:text-white">{t('onboarding.micTitle')}</h3>
       <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{t('onboarding.micSub')}</p>
       <button
         onClick={testMic}
@@ -74,7 +74,7 @@ export default function Onboarding({ onDone }: OnboardingProps) {
     </div>,
     // 2 — shortcuts
     <div key="shortcuts" className="space-y-4">
-      <h3 className="text-2xl font-serif text-slate-900 dark:text-white">{t('onboarding.shortcutsTitle')}</h3>
+      <h3 className="text-2xl font-display text-slate-900 dark:text-white">{t('onboarding.shortcutsTitle')}</h3>
       <ul className="space-y-2.5">
         {SHORTCUT_TOUR.map((s) => (
           <li key={s.keys} className="flex items-center justify-between gap-3 text-sm">
@@ -87,13 +87,13 @@ export default function Onboarding({ onDone }: OnboardingProps) {
     </div>,
     // 3 — demo overlay
     <div key="demo" className="space-y-4">
-      <h3 className="text-2xl font-serif text-slate-900 dark:text-white">{t('onboarding.demoTitle')}</h3>
+      <h3 className="text-2xl font-display text-slate-900 dark:text-white">{t('onboarding.demoTitle')}</h3>
       <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{t('onboarding.demoSub')}</p>
       <a
         href="/overlay"
         target="_blank"
         rel="noreferrer"
-        className="inline-block px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-500 transition-all"
+        className="inline-block px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-950 text-white hover:bg-slate-800 transition-all"
       >
         {t('onboarding.openDemo')}
       </a>
@@ -101,16 +101,16 @@ export default function Onboarding({ onDone }: OnboardingProps) {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-black/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Welcome to InterviewOS">
-      <div className="w-full max-w-lg bg-white dark:bg-[#0A0D1A] border border-slate-200 dark:border-white/10 rounded-3xl shadow-2xl p-7 space-y-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-black/60 " role="dialog" aria-modal="true" aria-label="Welcome to InterviewOS">
+      <div className="w-full max-w-lg bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-white/10 rounded-lg shadow-lg p-7 space-y-6">
         <div className="flex items-center gap-2" aria-label={`Step ${step + 1} of ${steps.length}`}>
           {steps.map((_, i) => (
-            <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-indigo-500' : 'bg-slate-200 dark:bg-white/10'}`} />
+            <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-slate-950' : 'bg-slate-200 dark:bg-white/10'}`} />
           ))}
         </div>
         {steps[step]}
         <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 cursor-pointer select-none">
-          <input type="checkbox" checked={dontShow} onChange={(e) => setDontShow(e.target.checked)} className="rounded text-indigo-500 focus:ring-indigo-500" />
+          <input type="checkbox" checked={dontShow} onChange={(e) => setDontShow(e.target.checked)} className="rounded text-slate-700 focus:ring-slate-500" />
           {t('onboarding.dontShow')}
         </label>
         <div className="flex items-center justify-between pt-1">
@@ -128,7 +128,7 @@ export default function Onboarding({ onDone }: OnboardingProps) {
                 {t('onboarding.next')}
               </button>
             ) : (
-              <button onClick={finish} className="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-500 transition-all">
+              <button onClick={finish} className="px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-950 text-white hover:bg-slate-800 transition-all">
                 {t('onboarding.finish')}
               </button>
             )}

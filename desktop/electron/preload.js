@@ -235,10 +235,11 @@ contextBridge.exposeInMainWorld('interviewos', {
     onChanged: (callback) => onEvent('desktop:shortcuts-changed', callback),
   },
 
-  /** Screen capture (F13). */
+  /** Screen capture (F13). `captureScreen` accepts { sessionId, token, sendToBackend, sourceId, region }: sourceId picks a window (from listWindows) instead of the primary screen, region crops in captured-image pixels. */
   capture: {
     captureScreen: (opts) => ipcRenderer.invoke('desktop:capture-screen', opts || {}),
     listSources: () => ipcRenderer.invoke('desktop:capture-list-sources'),
+    listWindows: () => ipcRenderer.invoke('desktop:capture-list-windows'),
     onCaptureResult: (callback) => onEvent('desktop:capture-result', callback),
   },
 
@@ -259,7 +260,7 @@ contextBridge.exposeInMainWorld('interviewos', {
     },
   },
 
-  /** Dictation mode (F27): final transcripts -> clipboard. */
+  /** Dictation mode (F27): final transcripts -> clipboard, with optional auto-paste into the focused app. */
   dictation: {
     getEnabled: () => ipcRenderer.invoke('desktop:dictation-get'),
     setEnabled: (enabled) => ipcRenderer.invoke('desktop:dictation-set', enabled),
@@ -267,6 +268,10 @@ contextBridge.exposeInMainWorld('interviewos', {
     writeText: (text) => ipcRenderer.invoke('desktop:dictation-write', text),
     clear: () => ipcRenderer.invoke('desktop:dictation-clear'),
     getText: () => ipcRenderer.invoke('desktop:dictation-get-text'),
+    /** autoPaste: set/get the flag; pasteNow pastes the clipboard once. getAutoPaste also reports the last paste attempt. */
+    setAutoPaste: (autoPaste) => ipcRenderer.invoke('desktop:dictation-autopaste-set', autoPaste),
+    getAutoPaste: () => ipcRenderer.invoke('desktop:dictation-autopaste-get'),
+    pasteNow: () => ipcRenderer.invoke('desktop:dictation-paste-now'),
     onChanged: (callback) => onEvent('desktop:dictation-changed', callback),
   },
 

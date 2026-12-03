@@ -15,15 +15,22 @@ Rules (no model call — deterministic, fast, free):
 - back-to-back question segments within MERGE_WINDOW_S are merged into
   one question;
 - a per-session cooldown (default 8 s, from settings) blocks repeat
-  answers; the frontend's fingerprint guard stays as a second layer.
+  answers;
+- a new-content fingerprint (hash of the normalised question text)
+  blocks answering the same question twice in a session, even after
+  the cooldown expires — the server-side counterpart of the frontend's
+  fingerprint guard, so the gate holds for every client, not just the
+  web UI.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import time
 
 MERGE_WINDOW_S = 10.0
 DEFAULT_COOLDOWN_S = 8.0
+MAX_FINGERPRINTS_PER_SESSION = 100
 
 _QUESTION_RE = re.compile(
     r"(\?\s*$|\b(what|why|how|when|where|who|which)\b|"
@@ -37,6 +44,36 @@ _RHETORICAL_RE = re.compile(r"^(right|okay|so|well|now)[,.\s]", re.I)
 
 # In-memory per-session cooldown state: {session_key: last_answer_epoch}.
 _last_answer_at: dict[str, float] = {}
+
+# In-memory per-session fingerprints of answered questions:
+# {session_key: {fingerprint_hex: answered_epoch}}. Bounded per session
+# (oldest evicted) so a long session cannot grow this without limit.
+# Like the cooldown, this state is process-local: a restart clears it,
+# and it is not shared across workers. The frontend keeps its own
+# fingerprint guard as a second layer.
+_seen_fingerprints: dict[str, dict[str, float]] = {}
+
+
+def question_fingerprint(text: str) -> str:
+    """New-content fingerprint for a question: sha256 of the normalised
+    text (lowercased, punctuation/whitespace collapsed). Two wordings
+    that differ only in case, punctuation or spacing share a fingerprint;
+    a genuinely different question does not."""
+    normalised = re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+    normalised = re.sub(r"\s+", " ", normalised)
+    return hashlib.sha256(normalised.encode("utf-8")).hexdigest()
+
+
+def _remember_fingerprint(session_key: str, fingerprint: str, now: float) -> None:
+    seen = _seen_fingerprints.setdefault(session_key, {})
+    seen[fingerprint] = now
+    while len(seen) > MAX_FINGERPRINTS_PER_SESSION:
+        oldest = min(seen, key=seen.get)
+        del seen[oldest]
+
+
+def _already_answered(session_key: str, fingerprint: str) -> bool:
+    return fingerprint in _seen_fingerprints.get(session_key, {})
 
 
 def _is_question(text: str) -> bool:
@@ -113,10 +150,18 @@ def decide(segments: list[dict], session_key: str = "default",
     if confidence < 0.5:
         return {"should_answer": False, "question_text": "",
                 "confidence": confidence, "reason": "low_confidence"}
+    # New-content gate: the same question (same fingerprint) is never
+    # answered twice in one session, even after the cooldown expires.
+    fingerprint = question_fingerprint(text)
+    if _already_answered(session_key, fingerprint):
+        return {"should_answer": False, "question_text": text,
+                "confidence": confidence, "reason": "duplicate_question"}
     _last_answer_at[session_key] = now
+    _remember_fingerprint(session_key, fingerprint, now)
     return {"should_answer": True, "question_text": text,
             "confidence": confidence, "reason": "question_addressed_to_user"}
 
 
 def reset_cooldown(session_key: str = "default") -> None:
     _last_answer_at.pop(session_key, None)
+    _seen_fingerprints.pop(session_key, None)

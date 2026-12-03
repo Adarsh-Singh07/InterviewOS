@@ -11,11 +11,43 @@ from __future__ import annotations
 import base64
 import binascii
 import io
+import ipaddress
+import socket
+from urllib.parse import urlparse
 
 from app.core.config import settings
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 LONG_EDGE_PX = 1280
+
+
+def _assert_public_url(url: str) -> None:
+    """Reject image URLs that do not point at a public address.
+
+    The endpoint fetches the URL server-side, so without this check an
+    authenticated caller could make the backend request internal
+    addresses (cloud metadata endpoints, localhost services). Only
+    http/https URLs whose host resolves entirely to public IPs pass.
+    Raises ValueError on any problem.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError("image_url must use http or https")
+    host = (parsed.hostname or "").strip()
+    if not host:
+        raise ValueError("image_url has no host")
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError as e:
+        raise ValueError(f"image_url host could not be resolved: {e}")
+    for _family, _type, _proto, _canon, sockaddr in infos:
+        try:
+            ip = ipaddress.ip_address(sockaddr[0])
+        except ValueError:
+            raise ValueError("image_url resolved to an invalid address")
+        if (ip.is_private or ip.is_loopback or ip.is_link_local
+                or ip.is_multicast or ip.is_reserved or ip.is_unspecified):
+            raise ValueError("image_url must point at a public address")
 
 
 def decode_image(image_base64: str | None, image_url: str | None) -> bytes:
@@ -39,6 +71,7 @@ def decode_image(image_base64: str | None, image_url: str | None) -> bytes:
             raise ValueError("image exceeds 8 MB limit")
         return raw
     if image_url:
+        _assert_public_url(image_url)
         resp = httpx.get(image_url, timeout=30.0, follow_redirects=True)
         resp.raise_for_status()
         if len(resp.content) > MAX_IMAGE_BYTES:
@@ -118,12 +151,16 @@ async def _vision_gemini(image_bytes: bytes, ocr_text: str, question: str) -> st
 async def answer_image(image_bytes: bytes, question: str | None = None) -> dict:
     """OCR + vision answer for raw image bytes.
 
-    Returns {ocr_text, answer, provider}. Raises ValueError when no
-    vision provider is configured.
+    Returns {ocr_text, answer, provider}. Raises ValueError when the
+    bytes are not a decodable image, or when no vision provider is
+    configured.
     """
     from app.services.ocr.providers import ocr_image_bytes
 
-    resized = resize_image(image_bytes)
+    try:
+        resized = resize_image(image_bytes)
+    except Exception as e:
+        raise ValueError(f"image could not be decoded as an image: {e}")
     try:
         ocr_text = ocr_image_bytes(resized)
     except Exception:

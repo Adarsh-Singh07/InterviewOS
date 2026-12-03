@@ -5,6 +5,7 @@ is OAuth-gated (Google creds + stored token required, else
 not-configured). No Gmail credentials are stored in plaintext.
 """
 import json
+import re
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse, Response
@@ -19,6 +20,8 @@ from app.services.outputs.outputs import send_gmail, send_webhook
 from app.services.settings_store import get_settings
 
 router = APIRouter()
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _load_notes(session: InterviewSession) -> dict:
@@ -86,8 +89,13 @@ async def send_notes_gmail(
     current_user: UserModel = Depends(get_current_active_user),
 ):
     from app.services.calendar.google import is_configured as calendar_configured
+    from app.services.calendar.google import refresh_access_token
+    from app.services.calendar.tokens import encrypt_token
+    from app.models.calendar_token import CalendarToken
     from app.api.calendar import _load_token
 
+    if not _EMAIL_RE.match((to or "").strip()):
+        raise HTTPException(status_code=400, detail="to must be a valid email address")
     session = _get_session(session_id, db, current_user)
     notes = _load_notes(session)
     if not calendar_configured():
@@ -104,5 +112,27 @@ async def send_notes_gmail(
     try:
         result = await send_gmail(tokens["access_token"], to, draft["subject"], body)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Gmail send failed: {e}")
+        # Google access tokens live ~1h, so a stored token is usually
+        # expired by send time. Mirror the calendar /events pattern:
+        # refresh once with the stored refresh token, persist the new
+        # access token encrypted, and retry the send once.
+        status = getattr(getattr(e, "response", None), "status_code", None)
+        if status != 401 or not tokens.get("refresh_token"):
+            raise HTTPException(status_code=400, detail=f"Gmail send failed: {e}")
+        try:
+            refreshed = await refresh_access_token(tokens["refresh_token"])
+            tokens["access_token"] = refreshed["access_token"]
+            row = db.query(CalendarToken).filter(
+                CalendarToken.user_id == current_user.id,
+                CalendarToken.provider == "google").first()
+            if row:
+                row.encrypted_token = encrypt_token(json.dumps(tokens))
+                db.commit()
+            result = await send_gmail(tokens["access_token"], to, draft["subject"], body)
+        except HTTPException:
+            raise
+        except Exception as e2:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Gmail send failed after token refresh ({e2}); reconnect the Google account.")
     return {"status": "sent", "gmail_id": result.get("id")}

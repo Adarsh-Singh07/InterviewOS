@@ -10,16 +10,27 @@
  *     hidden and reshown, so re-applying on `show` is the point.
  *   - macOS: hide/show the Dock icon (`app.dock.hide()` /
  *     `app.dock.show()`) while undetectable is on.
- *   - Windows: the taskbar entry is skipped via
- *     `win.setSkipTaskbar(true)` (applied in window.js). This app
- *     creates no tray icon of its own, so there is no tray icon to
- *     hide; the `stealth.hideTray` setting is accepted and stored for
- *     a future tray icon, and is a no-op beyond skip-taskbar today.
+ *   - Taskbar: the overlay window skips the taskbar via
+ *     `win.setSkipTaskbar(true)` (applied in window.js).
+ *   - Tray: the app creates a system-tray icon ONLY when
+ *     `stealth.hideTray` is false. With the default (`hideTray: true`)
+ *     no tray icon exists at all, so "hiding" it means never creating
+ *     it — destroying the icon when the setting flips to true is the
+ *     real hide. There is no Electron API to hide another app's tray
+ *     icons, and no API to hide a tray icon other than destroying the
+ *     `Tray` instance the app itself owns, so this is the complete
+ *     honest implementation: the setting controls whether the app has
+ *     a tray presence, with a Show/Hide + Quit menu while it exists.
  *
  * What it does not do: it does not hide the app from the OS itself
  * (task manager, window list, accessibility tools) and it is not a
  * security boundary. See desktop/README.md for the honest limits.
  */
+
+const { Tray, Menu, nativeImage } = require('electron');
+const { buildTrayIconPng } = require('./trayIcon');
+
+let tray = null;
 
 function applyDockVisibility(app, settings) {
   if (process.platform !== 'darwin') return false;
@@ -36,12 +47,84 @@ function applyDockVisibility(app, settings) {
 }
 
 /**
+ * Create the tray icon when `stealth.hideTray` is false; destroy it
+ * when true. Returns true when a tray icon is present afterwards.
+ * `actions` is optional: { onToggleVisibility, onQuit } for the menu.
+ */
+function applyTrayVisibility(app, win, settings, actions) {
+  const hideTray = settings.stealth ? settings.stealth.hideTray !== false : true;
+  if (hideTray) {
+    destroyTray();
+    return false;
+  }
+  if (tray) return true;
+  try {
+    const image = nativeImage.createFromBuffer(buildTrayIconPng());
+    tray = new Tray(image);
+    tray.setToolTip('InterviewOS');
+    const rebuildMenu = () => {
+      const visible = win && !win.isDestroyed() ? win.isVisible() : false;
+      tray.setContextMenu(
+        Menu.buildFromTemplate([
+          {
+            label: visible ? 'Hide overlay' : 'Show overlay',
+            click: () => {
+              if (actions && typeof actions.onToggleVisibility === 'function') {
+                actions.onToggleVisibility();
+              }
+              // Refresh the label after the toggle lands.
+              setTimeout(rebuildMenu, 50);
+            },
+          },
+          { type: 'separator' },
+          {
+            label: 'Quit InterviewOS',
+            click: () => {
+              if (actions && typeof actions.onQuit === 'function') actions.onQuit();
+              else if (app && typeof app.quit === 'function') app.quit();
+            },
+          },
+        ])
+      );
+    };
+    rebuildMenu();
+    tray.on('click', () => {
+      if (actions && typeof actions.onToggleVisibility === 'function') {
+        actions.onToggleVisibility();
+        setTimeout(rebuildMenu, 50);
+      }
+    });
+    return true;
+  } catch (err) {
+    console.warn(`[desktop] Could not create tray icon: ${err.message}`);
+    tray = null;
+    return false;
+  }
+}
+
+function destroyTray() {
+  if (!tray) return false;
+  try {
+    tray.destroy();
+  } catch (err) {
+    console.warn(`[desktop] Could not destroy tray icon: ${err.message}`);
+  }
+  tray = null;
+  return true;
+}
+
+function hasTray() {
+  return tray !== null;
+}
+
+/**
  * Apply the stealth settings to an overlay window. Call once at window
  * creation and again whenever the settings change. The `show` listener
  * re-applies content protection on every show, which is the part that
- * actually matters at runtime.
+ * actually matters at runtime. `actions` (optional) wires the tray
+ * menu: { onToggleVisibility, onQuit }.
  */
-function applyStealthToWindow(app, win, settings) {
+function applyStealthToWindow(app, win, settings, actions) {
   const undetectable = Boolean(settings.stealth && settings.stealth.undetectable);
   try {
     // Content protection stays on for the overlay even when
@@ -71,7 +154,10 @@ function applyStealthToWindow(app, win, settings) {
       console.warn(`[desktop] Could not show Dock icon: ${err.message}`);
     }
   }
+  // Tray presence follows hideTray regardless of undetectable: the
+  // setting is the switch, and the default (true) creates no icon.
+  applyTrayVisibility(app, win, settings, actions);
   return undetectable;
 }
 
-module.exports = { applyStealthToWindow, applyDockVisibility };
+module.exports = { applyStealthToWindow, applyDockVisibility, applyTrayVisibility, destroyTray, hasTray };

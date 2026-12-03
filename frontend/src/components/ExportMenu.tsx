@@ -62,7 +62,7 @@ export default function ExportMenu({ notes, markdown, company, webhookUrl, onCop
         Export ▾
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 mt-1.5 w-56 bg-white dark:bg-[#0A0D1A] border border-slate-200 dark:border-white/10 rounded-2xl shadow-xl overflow-hidden z-50 py-1.5">
+        <div role="menu" className="absolute right-0 mt-1.5 w-56 bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-white/10 rounded-2xl shadow-xl overflow-hidden z-50 py-1.5">
           <button
             role="menuitem"
             onClick={() => { onDownload(); setOpen(false); }}

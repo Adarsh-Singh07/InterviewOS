@@ -68,7 +68,7 @@ export default function ModePicker({ modes, value, onChange, token, onModesChang
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-label="Conversation mode"
-          className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#0B0F19]/40 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+          className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50"
         >
           {modes.map((m) => (
             <option key={m.id} value={m.id}>
@@ -80,7 +80,7 @@ export default function ModePicker({ modes, value, onChange, token, onModesChang
           type="button"
           onClick={() => setShowForm((v) => !v)}
           aria-label="Create a custom mode"
-          className="shrink-0 px-3 py-2.5 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-500/5 border border-indigo-500/10 hover:bg-indigo-500/10 transition-colors"
+          className="shrink-0 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-900 dark:text-slate-200 bg-black/[0.04] border border-black/10 hover:bg-slate-800/10 transition-colors"
         >
           + Custom
         </button>
@@ -100,7 +100,7 @@ export default function ModePicker({ modes, value, onChange, token, onModesChang
             onChange={(e) => setName(e.target.value)}
             placeholder="Mode name — e.g. Sales Call"
             aria-label="Custom mode name"
-            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0F19]/40 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 placeholder-slate-400"
+            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.03] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50 placeholder-slate-400"
           />
           <input
             type="text"
@@ -108,7 +108,7 @@ export default function ModePicker({ modes, value, onChange, token, onModesChang
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Short description"
             aria-label="Custom mode description"
-            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0F19]/40 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 placeholder-slate-400"
+            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.03] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50 placeholder-slate-400"
           />
           <textarea
             value={systemPrompt}
@@ -116,7 +116,7 @@ export default function ModePicker({ modes, value, onChange, token, onModesChang
             placeholder="System-prompt template — how should the copilot behave in this mode?"
             rows={3}
             aria-label="Custom mode system prompt template"
-            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0F19]/40 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 placeholder-slate-400"
+            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.03] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50 placeholder-slate-400"
           />
           <input
             type="text"
@@ -124,7 +124,7 @@ export default function ModePicker({ modes, value, onChange, token, onModesChang
             onChange={(e) => setGroundingNotes(e.target.value)}
             placeholder="Grounding notes — e.g. product docs, pricing sheet"
             aria-label="Custom mode grounding notes"
-            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B0F19]/40 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 placeholder-slate-400"
+            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.03] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500/50 placeholder-slate-400"
           />
           <div className="flex items-center gap-2">
             <button

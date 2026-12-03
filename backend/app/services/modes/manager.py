@@ -54,6 +54,18 @@ def build_system_prompt(mode_id: str | None, context: str = "",
         f"\nContext/Resume/Previous Memory:\n{context}\n\n"
         f"Custom Instructions:\n{custom_instructions}"
     )
+    # Product-wide answer format contract (F5): plain text only, so the
+    # answer reads cleanly on the overlay, on the phone mirror, and aloud.
+    # Applies to every mode, including custom modes.
+    parts.append(
+        "\nANSWER FORMAT (applies to every answer): Write the answer in plain "
+        "text only. No hashtags, no asterisks, no markdown headings, no bold "
+        "or italic markers, no backticks, no emoji, and no leading label such "
+        "as 'Answer:'. Use short paragraphs of two to three lines. If a list "
+        "helps, use plain numbered lines like '1. First point.' If a diagram "
+        "would help for a system design question, put a single ```mermaid "
+        "fenced block at the very end, after the plain-text answer."
+    )
     return "\n".join(parts)
 
 

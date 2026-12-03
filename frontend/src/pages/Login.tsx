@@ -60,20 +60,17 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-[#060814] text-slate-100 font-sans relative overflow-hidden flex items-center justify-center p-4">
+    <div className="min-h-screen bg-[#0A0A0A] text-slate-100 font-sans relative overflow-hidden flex items-center justify-center p-4">
       {/* Background Noise and Ambience */}
-      <div className="noise-overlay" />
       {/* Brand Watermark */}
       <BrandWatermark />
-      <div className="absolute top-[-20%] right-[-10%] w-[500px] h-[500px] rounded-full bg-gradient-to-br from-indigo-500/5 to-purple-500/0 blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] left-[-10%] w-[400px] h-[400px] rounded-full bg-gradient-to-tr from-emerald-500/5 to-indigo-500/0 blur-[80px] pointer-events-none" />
 
-      <div className="w-full max-w-md rounded-3xl bg-white/5 border border-white/5 shadow-2xl p-8 backdrop-blur-md relative z-10 space-y-6">
+      <div className="w-full max-w-md rounded-lg bg-white/5 border border-white/5 shadow-lg p-8 relative z-10 space-y-6">
         
         {/* Header/Logo */}
         <div className="flex flex-col items-center space-y-3">
           <Logo theme="dark" className="mb-2" />
-          <h2 className="text-2xl font-serif text-white text-center">
+          <h2 className="text-2xl font-display text-white text-center">
             {isLogin ? 'Welcome back' : 'Create Account'}
           </h2>
         </div>
@@ -92,7 +89,7 @@ export default function Login() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@domain.com"
-              className="w-full rounded-xl bg-[#0B0F19]/40 border border-white/10 p-3 text-sm text-white focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all placeholder-slate-500"
+              className="w-full rounded-xl bg-[#0B0F19]/40 border border-white/10 p-3 text-sm text-white focus:border-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-500/50 transition-all placeholder-slate-500"
               required
             />
           </div>
@@ -103,7 +100,7 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-xl bg-[#0B0F19]/40 border border-white/10 p-3 text-sm text-white focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all placeholder-slate-500"
+              className="w-full rounded-xl bg-[#0B0F19]/40 border border-white/10 p-3 text-sm text-white focus:border-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-500/50 transition-all placeholder-slate-500"
               required
             />
           </div>
@@ -119,7 +116,7 @@ export default function Login() {
           {isLogin ? "Don't have an account? " : "Already have an account? "}
           <button
             onClick={() => setIsLogin(!isLogin)}
-            className="font-bold text-indigo-400 hover:text-indigo-300 transition-colors"
+            className="font-bold text-slate-500 hover:text-slate-400 transition-colors"
           >
             {isLogin ? 'Register' : 'Sign In'}
           </button>
