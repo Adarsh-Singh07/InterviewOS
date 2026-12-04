@@ -9,7 +9,7 @@
  * Surfaces (phase 1 + phase 2):
  *   config        backend URLs resolved by the main process
  *   version       app version
- *   window        frameless window controls
+ *   window        window controls (minimise / close / hide)
  *   focusAskBox / onFocusAsk
  *   settings      get / set desktop settings (desktop-config.json)
  *   stealth       undetectable toggle + change events (F1)
@@ -191,7 +191,8 @@ contextBridge.exposeInMainWorld('interviewos', {
   /** App version from package.json. */
   version: config.version,
 
-  /** Frameless window controls. */
+  /** Window controls (the window is framed, so the OS title bar also
+   *  closes/minimises it; these are the in-app equivalents). */
   window: {
     minimize: () => ipcRenderer.invoke('window-control', 'minimize'),
     close: () => ipcRenderer.invoke('window-control', 'close'),

@@ -11,7 +11,7 @@ import LiveNotesPanel from '../components/LiveNotesPanel';
 import VisionCapture from '../components/VisionCapture';
 import ModePicker from '../components/ModePicker';
 import { fetchModes, getSessionMode, saveSessionMode, type Mode } from '../lib/modes';
-import { loadLocalSettings, STT_LANGUAGES } from '../lib/settings';
+import { buildAnswerInstructions, loadLocalSettings, saveLocalSettings, STT_LANGUAGES, type AnswerFormat, type AnswerLength, type AnswerTone } from '../lib/settings';
 import { stripAnswerText } from '../lib/sanitizeAnswer';
 
 interface Segment {
@@ -37,6 +37,12 @@ interface ModelConfig {
  * the bridge is absent.
  */
 interface DesktopBridge {
+  /** Window controls: close/minimise the desktop window. */
+  window?: {
+    minimize: () => Promise<unknown>;
+    close: () => Promise<unknown>;
+    toggleVisibility: () => Promise<unknown>;
+  };
   /** System / loopback audio (F4): channel-tagged chunks for /audio. */
   systemAudio?: {
     getSources: () => Promise<{ id: string; name: string; displayId?: string | null }[]>;
@@ -134,6 +140,27 @@ export default function Copilot() {
   const [sessionCompany, setSessionCompany] = useState('');
   const [sessionEnded, setSessionEnded] = useState(false);
   const [cooldownTick, setCooldownTick] = useState(0);
+  // Answer style (Parakeet-style controls): length, tone and format,
+  // changeable mid-call; persisted to local settings and sent as
+  // custom_instructions on every /generate request.
+  const [answerLength, setAnswerLength] = useState<AnswerLength>(() => loadLocalSettings().answer_length);
+  const [answerTone, setAnswerTone] = useState<AnswerTone>(() => loadLocalSettings().answer_tone);
+  const [answerFormat, setAnswerFormat] = useState<AnswerFormat>(() => loadLocalSettings().answer_format);
+  const [answerStar, setAnswerStar] = useState<boolean>(() => loadLocalSettings().answer_star);
+
+  /** Update one answer-style preference and persist it. */
+  const updateAnswerPref = <K extends 'answer_length' | 'answer_tone' | 'answer_format' | 'answer_star'>(
+    key: K,
+    value: K extends 'answer_length' ? AnswerLength : K extends 'answer_tone' ? AnswerTone : K extends 'answer_format' ? AnswerFormat : boolean,
+  ) => {
+    if (key === 'answer_length') setAnswerLength(value as AnswerLength);
+    else if (key === 'answer_tone') setAnswerTone(value as AnswerTone);
+    else if (key === 'answer_format') setAnswerFormat(value as AnswerFormat);
+    else setAnswerStar(value as boolean);
+    try {
+      saveLocalSettings({ ...loadLocalSettings(), [key]: value });
+    } catch { /* persistence is best-effort */ }
+  };
 
   // GitHub context state
   const [githubUsername, setGithubUsername] = useState('');
@@ -253,7 +280,7 @@ export default function Copilot() {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [segments, selectedModel, screenOcrText, screenContextOn, activeMode]);
+  }, [segments, selectedModel, screenOcrText, screenContextOn, activeMode, answerLength, answerTone, answerFormat]);
 
   const handleModeChange = (modeId: string) => {
     setActiveMode(modeId);
@@ -600,7 +627,13 @@ export default function Copilot() {
     answerAbortRef.current = controller;
 
     try {
-      const url = `${API_BASE_URL}/api/v1/stream/generate?question=${encodeURIComponent(context)}&model_id=${selectedModel}` + (sessionId ? `&session_id=${sessionId}` : '') + (activeMode ? `&mode_id=${encodeURIComponent(activeMode)}` : '');
+      const answerInstructions = buildAnswerInstructions({
+        answer_length: answerLength,
+        answer_tone: answerTone,
+        answer_format: answerFormat,
+        answer_star: answerStar,
+      });
+      const url = `${API_BASE_URL}/api/v1/stream/generate?question=${encodeURIComponent(context)}&model_id=${selectedModel}` + (sessionId ? `&session_id=${sessionId}` : '') + (activeMode ? `&mode_id=${encodeURIComponent(activeMode)}` : '') + `&custom_instructions=${encodeURIComponent(answerInstructions)}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
@@ -833,7 +866,25 @@ export default function Copilot() {
               >
                 Answer
               </button>
-              <Link to="/dashboard" aria-label="Close overlay" className="px-3 py-2.5 rounded-full text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5">✕</Link>
+              <button
+                onClick={() => setAutoAnswer(!autoAnswer)}
+                aria-pressed={autoAnswer}
+                title="Auto-answer: answer automatically after a pause in speech"
+                className={`px-3 py-2.5 rounded-full text-xs font-bold transition-all ${autoAnswer ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}
+              >
+                Auto {autoAnswer ? 'On' : 'Off'}
+              </button>
+              <button
+                onClick={() => {
+                  // In the desktop app this closes the window for real;
+                  // in the browser it goes back to the dashboard.
+                  const bridge = desktopBridgeRef.current;
+                  if (bridge?.window?.close) void bridge.window.close();
+                  else navigate('/dashboard');
+                }}
+                aria-label="Close overlay"
+                className="px-3 py-2.5 rounded-full text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"
+              >✕</button>
             </div>
           </main>
         ) : (
@@ -1156,6 +1207,46 @@ export default function Copilot() {
                   )}
                 </div>
  
+                {/* Answer style (Parakeet-style): length, tone, format — changeable mid-call, applies to the next answer. */}
+                <div className="flex items-center gap-1.5" role="group" aria-label="Answer style">
+                  <label className="sr-only" htmlFor="answer-length">Answer length</label>
+                  <select
+                    id="answer-length"
+                    value={answerLength}
+                    onChange={(e) => updateAnswerPref('answer_length', e.target.value as AnswerLength)}
+                    title="Answer length"
+                    className="px-2 py-1.5 rounded-xl bg-white dark:bg-[#0A0A0A]/40 border border-slate-200 dark:border-white/10 text-[11px] font-semibold text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
+                  >
+                    <option value="shorter">Shorter</option>
+                    <option value="balanced">Balanced</option>
+                    <option value="longer">Longer</option>
+                  </select>
+                  <label className="sr-only" htmlFor="answer-tone">Answer tone</label>
+                  <select
+                    id="answer-tone"
+                    value={answerTone}
+                    onChange={(e) => updateAnswerPref('answer_tone', e.target.value as AnswerTone)}
+                    title="Answer tone"
+                    className="px-2 py-1.5 rounded-xl bg-white dark:bg-[#0A0A0A]/40 border border-slate-200 dark:border-white/10 text-[11px] font-semibold text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
+                  >
+                    <option value="simple">Simple</option>
+                    <option value="formal">Formal</option>
+                    <option value="casual">Casual</option>
+                  </select>
+                  <label className="sr-only" htmlFor="answer-format">Answer format</label>
+                  <select
+                    id="answer-format"
+                    value={answerFormat}
+                    onChange={(e) => updateAnswerPref('answer_format', e.target.value as AnswerFormat)}
+                    title="Answer format"
+                    className="px-2 py-1.5 rounded-xl bg-white dark:bg-[#0A0A0A]/40 border border-slate-200 dark:border-white/10 text-[11px] font-semibold text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
+                  >
+                    <option value="script-bullets">Script + bullets</option>
+                    <option value="script">Script only</option>
+                    <option value="bullets">Bullets</option>
+                  </select>
+                </div>
+
                 <button
                   onClick={() => generateAnswerWithContext()}
                   disabled={isGenerating || (segments.length === 0 && !currentInterim)}

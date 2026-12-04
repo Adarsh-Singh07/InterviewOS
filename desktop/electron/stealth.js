@@ -4,10 +4,12 @@
  * Stealth / undetectable behaviour (F1).
  *
  * What this does:
- *   - Content protection on the overlay window
- *     (`setContentProtection(true)`), re-applied every time the window
- *     is shown — protection can be dropped by the OS when a window is
- *     hidden and reshown, so re-applying on `show` is the point.
+ *   - Content protection on the window, following the undetectable
+ *     toggle (`setContentProtection(undetectable)`), re-applied every
+ *     time the window is shown while undetectable is on — protection
+ *     can be dropped by the OS when a window is hidden and reshown,
+ *     so re-applying on `show` is the point. When undetectable is
+ *     off, protection is explicitly disabled.
  *   - macOS: hide/show the Dock icon (`app.dock.hide()` /
  *     `app.dock.show()`) while undetectable is on.
  *   - Taskbar: the overlay window skips the taskbar via
@@ -126,24 +128,34 @@ function hasTray() {
  */
 function applyStealthToWindow(app, win, settings, actions) {
   const undetectable = Boolean(settings.stealth && settings.stealth.undetectable);
+  // Content protection follows the undetectable toggle exactly: on
+  // when stealth is on, OFF when it is off. Previously this was forced
+  // on unconditionally, which hid the window from screen sharing even
+  // for users who never asked for stealth. On Windows this maps to
+  // SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE): screenshots and
+  // most screen-sharing (Teams/Zoom/OBS display capture) show the
+  // window black on Win10 2004+, but it is not a guarantee against
+  // kernel-level capture — see desktop/README.md.
   try {
-    // Content protection stays on for the overlay even when
-    // undetectable is off — it is the base behaviour from phase 1.
-    // The toggle controls the Dock/tray visibility, not protection.
-    win.setContentProtection(true);
+    win.setContentProtection(undetectable);
   } catch (err) {
     console.warn(`[desktop] setContentProtection failed: ${err.message}`);
   }
   if (!win._stealthShowListenerAttached) {
     win.on('show', () => {
-      try {
-        win.setContentProtection(true);
-      } catch (err) {
-        console.warn(`[desktop] setContentProtection on show failed: ${err.message}`);
+      // Re-apply on show only while undetectable is on — the OS can
+      // drop protection when a window is hidden and reshown.
+      if (win._stealthUndetectable) {
+        try {
+          win.setContentProtection(true);
+        } catch (err) {
+          console.warn(`[desktop] setContentProtection on show failed: ${err.message}`);
+        }
       }
     });
     win._stealthShowListenerAttached = true;
   }
+  win._stealthUndetectable = undetectable;
   if (undetectable) {
     applyDockVisibility(app, settings);
   } else if (process.platform === 'darwin' && app.dock && typeof app.dock.show === 'function') {

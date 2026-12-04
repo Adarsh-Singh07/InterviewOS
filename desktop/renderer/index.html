@@ -48,11 +48,13 @@
   <main id="loading">
     <div class="spinner" aria-hidden="true"></div>
     <p>Loading InterviewOS&hellip;</p>
+    <button id="close-loading" type="button">Close app</button>
   </main>
   <main id="error" hidden>
     <h1>Could not reach the InterviewOS interface</h1>
     <p id="error-detail"></p>
     <button id="retry" type="button">Retry</button>
+    <button id="close-error" type="button">Close app</button>
     <p>In development, make sure the Vite dev server is running
       (<code>npm run dev --prefix frontend</code>).</p>
   </main>

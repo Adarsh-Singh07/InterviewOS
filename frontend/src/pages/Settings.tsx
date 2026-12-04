@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
+import { API_BASE_URL, IS_DESKTOP } from '../config';
 import Logo from '../components/Logo';
 import {
   DEFAULT_SETTINGS,
@@ -9,9 +10,25 @@ import {
   loadSettings,
   saveSettings,
   STT_LANGUAGES,
+  type AnswerFormat,
+  type AnswerLength,
+  type AnswerTone,
   type AppSettings,
 } from '../lib/settings';
 import i18n from '../i18n';
+
+/** Minimal desktop bridge shape for the backend-URL setting. */
+interface DesktopSettingsBridge {
+  settings?: {
+    get: () => Promise<{ apiUrl?: string | null }>;
+    set: (patch: { apiUrl: string }) => Promise<unknown>;
+  };
+}
+
+function getDesktopBridge(): DesktopSettingsBridge | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return (window as unknown as { interviewos?: DesktopSettingsBridge }).interviewos;
+}
 
 /**
  * Settings page (F17). Sections: default model, STT language,
@@ -30,6 +47,31 @@ export default function Settings() {
   const [loading, setLoading] = useState(true);
   const [savedNote, setSavedNote] = useState('');
   const [saving, setSaving] = useState(false);
+  // Desktop-only backend URL (Electron shell). Read from the desktop
+  // settings store; saved there too — no rebuild needed.
+  const [backendUrl, setBackendUrl] = useState(API_BASE_URL);
+  const [backendNote, setBackendNote] = useState('');
+
+  useEffect(() => {
+    if (!IS_DESKTOP) return;
+    void getDesktopBridge()
+      ?.settings?.get()
+      .then((s) => {
+        if (s?.apiUrl) setBackendUrl(s.apiUrl);
+      })
+      .catch(() => { /* keep the current backend URL */ });
+  }, []);
+
+  const handleBackendSave = async () => {
+    const url = backendUrl.trim().replace(/\/$/, '');
+    if (!url) return;
+    try {
+      await getDesktopBridge()?.settings?.set({ apiUrl: url });
+      setBackendNote('Saved. Restart the desktop app to use the new backend.');
+    } catch {
+      setBackendNote('Could not save the backend URL.');
+    }
+  };
 
   useEffect(() => {
     localStorage.setItem('theme', theme);
@@ -52,7 +94,7 @@ export default function Settings() {
 
   useEffect(() => {
     if (!token) return;
-    fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api/v1/stream/models`, {
+    fetch(`${API_BASE_URL}/api/v1/stream/models`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => res.json())
@@ -164,6 +206,62 @@ export default function Settings() {
                   </div>
                 </section>
 
+                <section className={sectionClass} aria-label="Answer style">
+                  <h3 className="text-lg font-display text-slate-900 dark:text-white">Answer style</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    How answers are framed: short and human, in your own words, grounded in your resume and the job description. These also appear in the Copilot header, where you can change them mid-call.
+                  </p>
+                  <div className="space-y-1.5">
+                    <label htmlFor="answer-length" className={labelClass}>Answer length</label>
+                    <select
+                      id="answer-length"
+                      value={settings.answer_length}
+                      onChange={(e) => update('answer_length', e.target.value as AnswerLength)}
+                      className={inputClass}
+                    >
+                      <option value="shorter">Shorter — about 50 words</option>
+                      <option value="balanced">Balanced — about 90 words</option>
+                      <option value="longer">Longer — about 200 words</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="answer-tone" className={labelClass}>Answer tone</label>
+                    <select
+                      id="answer-tone"
+                      value={settings.answer_tone}
+                      onChange={(e) => update('answer_tone', e.target.value as AnswerTone)}
+                      className={inputClass}
+                    >
+                      <option value="simple">Simple — plain words, like a person talking</option>
+                      <option value="formal">Formal — confident and polished</option>
+                      <option value="casual">Casual — relaxed, like talking to a friend</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="answer-format" className={labelClass}>Answer format</label>
+                    <select
+                      id="answer-format"
+                      value={settings.answer_format}
+                      onChange={(e) => update('answer_format', e.target.value as AnswerFormat)}
+                      className={inputClass}
+                    >
+                      <option value="script-bullets">Script + bullets</option>
+                      <option value="script">Script only</option>
+                      <option value="bullets">Bullets</option>
+                    </select>
+                  </div>
+                  <label className="flex items-center justify-between gap-4 cursor-pointer select-none">
+                    <span className="text-sm text-slate-600 dark:text-slate-300">STAR structure for behavioural questions</span>
+                    <input
+                      type="checkbox"
+                      checked={settings.answer_star}
+                      onChange={(e) => update('answer_star', e.target.checked)}
+                      aria-label="Shape behavioural answers as Situation, Task, Action, Result"
+                      className="rounded text-slate-700 focus:ring-slate-500 w-4 h-4"
+                    />
+                  </label>
+                </section>
+
                 <section className={sectionClass} aria-label="Auto-answer">
                   <h3 className="text-lg font-display text-slate-900 dark:text-white">{t('settings.autoAnswer')}</h3>
                   <label className="flex items-center justify-between gap-4 cursor-pointer select-none">
@@ -214,6 +312,36 @@ export default function Settings() {
                     />
                   </label>
                 </section>
+
+                {IS_DESKTOP && (
+                  <section className={sectionClass} aria-label="Backend (desktop app only)">
+                    <h3 className="text-lg font-display text-slate-900 dark:text-white">Backend (desktop app only)</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      The desktop app talks to this backend. Change it here — no rebuild needed. Do not use the website address (interviewos.adarshsingh.in): it serves the web page, not the API.
+                    </p>
+                    <div className="space-y-1.5">
+                      <label htmlFor="backend-url" className={labelClass}>Backend URL</label>
+                      <input
+                        id="backend-url"
+                        type="url"
+                        value={backendUrl}
+                        onChange={(e) => { setBackendUrl(e.target.value); setBackendNote(''); }}
+                        placeholder="https://interviewos-backend-uk7p.onrender.com"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <button
+                        type="button"
+                        onClick={() => void handleBackendSave()}
+                        className="px-5 py-2.5 rounded-xl text-sm font-bold bg-slate-950 text-white dark:bg-white dark:text-slate-950 hover:opacity-90 transition-all"
+                      >
+                        Save backend URL
+                      </button>
+                      {backendNote && <p role="status" className="text-xs text-emerald-600 dark:text-emerald-400">{backendNote}</p>}
+                    </div>
+                  </section>
+                )}
 
                 <section className={sectionClass} aria-label="Screen context and webhook">
                   <h3 className="text-lg font-display text-slate-900 dark:text-white">Screen &amp; outputs</h3>

@@ -1,5 +1,5 @@
 {
-  "apiUrl": "https://your-interviewos-backend.example.com",
+  "apiUrl": "https://interviewos-backend-uk7p.onrender.com",
   "dictation": {
     "autoPaste": false,
     "enabled": false
@@ -28,9 +28,9 @@
     "toggle-visibility": "CommandOrControl+Alt+I"
   },
   "stealth": {
-    "hideDock": true,
-    "hideTray": true,
-    "undetectable": true
+    "hideDock": false,
+    "hideTray": false,
+    "undetectable": false
   },
   "systemAudio": {
     "enabled": true

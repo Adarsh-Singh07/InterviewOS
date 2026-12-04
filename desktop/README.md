@@ -1,10 +1,15 @@
 # InterviewOS Desktop
 
-Frameless, always-on-top Electron overlay that hosts the InterviewOS web
+Framed, normal Electron window that hosts the InterviewOS web
 frontend (React + Vite). Microphone capture reuses the existing web Copilot
 flow (`getUserMedia` + `MediaRecorder` in the renderer); the desktop app
-adds stealth, global shortcuts, system-audio capture, screen capture,
+adds opt-in stealth, global shortcuts, system-audio capture, screen capture,
 dictation, meeting detection, a phone mirror, and a configurable backend URL.
+
+The window is a normal window on purpose: native title bar, taskbar
+entry, movable, resizable, closable with the X or Alt+F4. Stealth
+(hide from screen capture / sharing) is an opt-in Settings toggle,
+off by default — it never traps the user in a hidden window.
 
 No code signing, no auto-updater, no analytics or telemetry.
 
@@ -17,7 +22,7 @@ desktop/
     main.js                     # main-process entry: orchestrates everything below
     config.js                   # backend + UI URL resolution (env, desktop-config.json, default)
     settings.js                 # desktop-config.json store: defaults, merge, save (F1/F18/F19/F23/F27/F28)
-    window.js                   # frameless always-on-top overlay window
+    window.js                   # framed, normal main window (title bar, taskbar entry)
     stealth.js                  # undetectable toggle, Dock hiding, tray icon lifecycle, protection re-apply (F1)
     trayIcon.js                 # generated 16x16 tray-icon PNG (no asset file) (F1)
     shortcuts.js                # settings-driven global shortcut table (F19)
@@ -130,7 +135,7 @@ The backend URL is resolved in this order:
    `~/Library/Application Support/InterviewOS/` on macOS,
    `%APPDATA%\InterviewOS\` on Windows)
 3. `desktop-config.json` next to the app (in `desktop/` during dev)
-4. Default: `https://interviewos.adarshsingh.in` (live Render demo)
+4. Default: `https://interviewos-backend-uk7p.onrender.com` (live Render backend)
 
 The resolved URL (and the matching `ws://` / `wss://` websocket URL) is
 exposed to the renderer as `window.interviewos.config.apiUrl` /
@@ -143,29 +148,33 @@ time, so a frontend built with the default values talks to
 `http://localhost:8000` no matter what the desktop config says.
 
 **Chosen mechanism:** the desktop app passes the resolved backend URL
-through the preload bridge (`window.interviewos.config`). Until the web
-frontend is updated to prefer that bridge value over its baked-in
-`VITE_API_URL`, the operator must rebuild the frontend with the right
-values so both agree:
+through the preload bridge (`window.interviewos.config`). The web
+frontend prefers that bridge value over its baked-in `VITE_API_URL`
+(see `frontend/src/config.ts`), so the backend is switchable without
+a rebuild — set `apiUrl` in `desktop-config.json` or from the
+Settings page (desktop only). The baked-in values from
+`npm run build:win` are only the fallback for the web app running
+outside the desktop shell:
 
 ```bash
-VITE_API_URL=https://api.example.com VITE_WS_URL=wss://api.example.com \
+VITE_API_URL=https://interviewos-backend-uk7p.onrender.com VITE_WS_URL=wss://interviewos-backend-uk7p.onrender.com \
   npm run build --prefix frontend
 ```
 
-Then run `npm run build` in `desktop/` as usual. If the two ever disagree,
-the frontend's baked-in value wins for its own API calls; the bridge value
-is the desktop app's source of truth and is what the renderer should
-switch to.
+Then run `npm run build` in `desktop/` as usual.
 
-The packaged app defaults to the live Render demo
-(`https://interviewos.adarshsingh.in`) on both sides: `DEFAULT_API_URL` in
+The packaged app defaults to the live Render backend
+(`https://interviewos-backend-uk7p.onrender.com`) on both sides: `DEFAULT_API_URL` in
 `electron/config.js` and `npm run build:win`, which rebuilds the frontend
-with `VITE_API_URL=https://interviewos.adarshsingh.in` and
-`VITE_WS_URL=wss://interviewos.adarshsingh.in` before packaging the
+with `VITE_API_URL=https://interviewos-backend-uk7p.onrender.com` and
+`VITE_WS_URL=wss://interviewos-backend-uk7p.onrender.com` before packaging the
 Windows NSIS installer and portable exe. Local development still
 overrides it with `INTERVIEWOS_API_URL` or a `desktop-config.json`
 pointing at `http://localhost:8000`.
+
+Do NOT point the backend at the Vercel frontend
+(`https://interviewos.adarshsingh.in`): it serves the SPA, so login
+POSTs to it fail with 405.
 
 ## Global shortcuts (F19)
 
@@ -195,8 +204,13 @@ audio capture on this event.
 
 ## Window controls
 
-The frameless window has no native title bar. The renderer can control
-it through the preload bridge:
+The window is framed, so it has a native title bar with minimise /
+maximise / close, appears in the taskbar, and closes with the X or
+Alt+F4. Quitting fully exits the app (the tray menu also has Quit).
+The renderer shell (`renderer/index.html`) additionally has its own
+Close button, so the window can be closed even if the web UI fails
+to load. The renderer can also control the window through the preload
+bridge:
 
 ```js
 window.interviewos.window.minimize();
@@ -214,17 +228,24 @@ the renderer.
 
 ## Stealth mode (F1)
 
-The overlay window:
+Stealth is opt-in and OFF by default. When `stealth.undetectable` is
+on, the window:
 
-- is frameless and always on top,
 - skips the taskbar / Dock where the platform supports it
   (`win.setSkipTaskbar(true)`),
 - hides itself from screen capture and screen sharing via
   `win.setContentProtection(true)`, **re-applied every time the window
   is shown** (the OS can drop protection when a window is hidden and
-  reshown — `electron/window.js` and `electron/stealth.js`).
+  reshown — `electron/stealth.js`). On Windows this is
+  `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`: screenshots and
+  most screen-sharing show the window black on Win10 2004+, but it is
+  not a guarantee against kernel-level capture.
 
-The `stealth.undetectable` setting (default on) is the master toggle,
+When stealth is off, the window is an ordinary framed window with
+content protection explicitly disabled, a taskbar entry, and a tray
+icon with Show/Hide + Quit — so the app can always be closed.
+
+The `stealth.undetectable` setting (default off) is the master toggle,
 persisted in `desktop-config.json` and changeable over IPC:
 
 ```js
@@ -237,9 +258,9 @@ so the renderer can reflect the state. While undetectable is on,
 macOS also hides the Dock icon (`app.dock.hide()` / `show()` on
 toggle). On Windows the taskbar entry is skipped via
 `setSkipTaskbar(true)`, and the tray icon exists only when
-`stealth.hideTray` is false: with the default (`true`) the app creates
-no tray icon at all, and flipping the flag creates/destroys the icon
-live (Show/Hide + Quit menu, generated icon — no asset file). There is
+`stealth.hideTray` is false: with the default (`false`) the app has
+a tray icon (Show/Hide + Quit menu, generated icon — no asset file),
+and flipping the flag creates/destroys the icon live. There is
 no Electron API to hide another app's tray icons, and destroying the
 app's own `Tray` instance is the only way to hide one, so owning the
 icon's existence is the complete implementation.

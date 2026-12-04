@@ -36,18 +36,17 @@ const DEFAULT_SETTINGS = Object.freeze({
     // Master undetectable switch. When true, content protection is
     // enforced, the Dock icon is hidden on macOS, and the taskbar entry
     // is skipped. When false, the app behaves like a normal windowed
-    // app (still frameless + always-on-top).
-    undetectable: true,
+    // app. Default OFF: stealth is opt-in, so a fresh install can
+    // never trap the user in a hidden, unclosable window.
+    undetectable: false,
     // macOS only: hide the app from the Dock while undetectable.
-    hideDock: true,
+    hideDock: false,
     // Windows only: hide from the taskbar tray area while undetectable.
     // The app creates a tray icon ONLY when this is false
-    // (see stealth.js: applyTrayVisibility); with the default true no
-    // tray icon exists at all, and flipping the flag destroys /
-    // creates the icon live. There is no Electron API to hide another
-    // app's tray icons — owning the icon's existence is the whole
-    // implementation.
-    hideTray: true,
+    // (see stealth.js: applyTrayVisibility); with the default false a
+    // tray icon exists, with a Show/Hide + Quit menu, so the app can
+    // always be closed from the tray too.
+    hideTray: false,
   }),
   shortcuts: Object.freeze({
     'toggle-visibility': 'CommandOrControl+Alt+I',

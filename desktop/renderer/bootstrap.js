@@ -16,6 +16,26 @@
  */
 
 (function () {
+  // Fallback close: works even if the web UI never loads, so the shell
+  // can never trap the user. The framed OS title bar also closes the
+  // window; this button is the in-shell guarantee.
+  function closeApp() {
+    try {
+      var bridge = window.interviewos;
+      if (bridge && bridge.window && typeof bridge.window.close === 'function') {
+        bridge.window.close();
+        return;
+      }
+    } catch (_err) {
+      /* fall through */
+    }
+    window.close();
+  }
+  ['close-loading', 'close-error'].forEach(function (id) {
+    var button = document.getElementById(id);
+    if (button) button.addEventListener('click', closeApp);
+  });
+
   var bridge = window.interviewos && window.interviewos.config;
   if (!bridge || !bridge.uiUrl) {
     showError('The desktop bridge did not provide a UI URL.');

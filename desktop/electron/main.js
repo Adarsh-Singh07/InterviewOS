@@ -6,7 +6,8 @@
  * Orchestrates the pieces in this directory:
  *   config.js          — backend + UI URL resolution
  *   settings.js        — desktop-config.json store (all feature flags)
- *   window.js          — frameless always-on-top overlay window
+ *   window.js          — framed, normal window (title bar, taskbar entry;
+ *                          stealth only hides it when opted in)
  *   stealth.js         — undetectable toggle, Dock hiding, tray icon
  *     lifecycle, protection re-apply (F1)
  *   trayIcon.js        — generated tray-icon PNG (F1)
@@ -116,7 +117,7 @@ function toggleDictation() {
 }
 
 function openMainWindow() {
-  mainWindow = createOverlayWindow();
+  mainWindow = createOverlayWindow(settings);
   applyStealthToWindow(app, mainWindow, settings, {
     onToggleVisibility: toggleVisibility,
     onQuit: () => app.quit(),
@@ -215,6 +216,13 @@ function registerIpc() {
   ipcMain.handle('desktop:settings-get', () => settings);
   ipcMain.handle('desktop:settings-set', (_event, patch) => {
     settings = saveSettings(app, patch || {});
+    // A backend URL change takes effect for new requests (screen
+    // capture, and the renderer on its next load via the bridge
+    // config). The frontend also offers a restart note for this.
+    if (patch && typeof patch.apiUrl === 'string') {
+      apiUrl = resolveApiUrl(app);
+      wsUrl = toWsUrl(apiUrl);
+    }
     if (mainWindow) applyStealthToWindow(app, mainWindow, settings, {
       onToggleVisibility: toggleVisibility,
       onQuit: () => app.quit(),

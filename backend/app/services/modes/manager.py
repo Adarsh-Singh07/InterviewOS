@@ -65,6 +65,18 @@ def build_system_prompt(mode_id: str | None, context: str = "",
         "helps, use plain numbered lines like '1. First point.' If a diagram "
         "would help for a system design question, put a single ```mermaid "
         "fenced block at the very end, after the plain-text answer."
+        "\nANSWER VOICE (applies to every answer): Answer like a human in "
+        "the interview, not like a textbook. Speak in the first person, as "
+        "the candidate, in simple everyday words. Keep it short enough to "
+        "say aloud in one breath — a few sentences, not an essay — and "
+        "match the length the user asked for. Say only what fits the "
+        "question; do not pad, do not lecture, and do not repeat the "
+        "question back. Ground every claim in the provided context "
+        "(resume, job description, notes, screen context): use the user's "
+        "real projects, numbers and experience. Never invent experience, "
+        "skills or stories that are not in the context. If the facts do "
+        "not cover the question, say what you do know in one line and "
+        "stop — do not fill the gap with made-up detail."
     )
     return "\n".join(parts)
 

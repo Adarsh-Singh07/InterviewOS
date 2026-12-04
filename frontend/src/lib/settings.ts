@@ -7,6 +7,10 @@ import { API_BASE_URL } from '../config';
  * `serverAvailable: false` so the UI can say so.
  */
 
+export type AnswerLength = 'shorter' | 'balanced' | 'longer';
+export type AnswerTone = 'simple' | 'formal' | 'casual';
+export type AnswerFormat = 'script' | 'bullets' | 'script-bullets';
+
 export interface AppSettings {
   default_model: string;
   stt_language: string;
@@ -17,6 +21,12 @@ export interface AppSettings {
   screen_context: boolean;
   webhook_url: string;
   ui_language: string;
+  /** How answers are framed (Parakeet-style controls, changeable mid-call). */
+  answer_length: AnswerLength;
+  answer_tone: AnswerTone;
+  answer_format: AnswerFormat;
+  /** Shape behavioural answers as Situation / Task / Action / Result. */
+  answer_star: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -29,7 +39,43 @@ export const DEFAULT_SETTINGS: AppSettings = {
   screen_context: true,
   webhook_url: '',
   ui_language: 'en',
+  answer_length: 'balanced',
+  answer_tone: 'simple',
+  answer_format: 'script-bullets',
+  answer_star: false,
 };
+
+/**
+ * Answer-style controls, rendered as extra instructions for the answer
+ * model (sent as `custom_instructions` on /api/v1/stream/generate).
+ * Word targets follow the observed reference behaviour: shorter ~50
+ * words, balanced ~90, longer ~200. Answers stay short and human,
+ * framed to the question, grounded in the user's own facts.
+ */
+export function buildAnswerInstructions(settings: Pick<AppSettings, 'answer_length' | 'answer_tone' | 'answer_format' | 'answer_star'>): string {
+  const length =
+    settings.answer_length === 'shorter'
+      ? 'Keep the answer short, about 50 words.'
+      : settings.answer_length === 'longer'
+        ? 'Give a fuller answer, about 200 words, still tight and spoken, not an essay.'
+        : 'Keep the answer balanced, about 90 words.';
+  const tone =
+    settings.answer_tone === 'formal'
+      ? 'Tone: formal and polished.'
+      : settings.answer_tone === 'casual'
+        ? 'Tone: casual and relaxed, like talking to a friend.'
+        : 'Tone: simple, plain words, like a person talking, not a textbook.';
+  const format =
+    settings.answer_format === 'bullets'
+      ? 'Format: a short spoken lead line, then plain numbered points.'
+      : settings.answer_format === 'script'
+        ? 'Format: one flowing spoken script, no list.'
+        : 'Format: a short spoken script first, then a few plain numbered supporting points.';
+  const star = settings.answer_star
+    ? ' For behavioural questions, shape the answer as Situation, Task, Action, Result.'
+    : '';
+  return `Answer style: ${length} ${tone} ${format}${star} Answer like a human in the interview, in the first person, using only facts from the provided context. If the facts do not cover the question, say what you do know and do not invent experience.`;
+}
 
 export const SETTINGS_STORAGE_KEY = 'interviewos.settings';
 export const UI_LANGUAGE_KEY = 'interviewos.uiLanguage';
@@ -72,6 +118,13 @@ function normalise(raw: Record<string, unknown>): AppSettings {
     screen_context: typeof raw.screen_context === 'boolean' ? raw.screen_context : DEFAULT_SETTINGS.screen_context,
     webhook_url: typeof raw.webhook_url === 'string' ? raw.webhook_url : DEFAULT_SETTINGS.webhook_url,
     ui_language: typeof raw.ui_language === 'string' ? raw.ui_language : DEFAULT_SETTINGS.ui_language,
+    answer_length:
+      raw.answer_length === 'shorter' || raw.answer_length === 'longer' ? raw.answer_length : 'balanced',
+    answer_tone:
+      raw.answer_tone === 'formal' || raw.answer_tone === 'casual' ? raw.answer_tone : 'simple',
+    answer_format:
+      raw.answer_format === 'script' || raw.answer_format === 'bullets' ? raw.answer_format : 'script-bullets',
+    answer_star: typeof raw.answer_star === 'boolean' ? raw.answer_star : DEFAULT_SETTINGS.answer_star,
   };
 }
 

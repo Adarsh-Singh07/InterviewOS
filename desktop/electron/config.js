@@ -7,24 +7,27 @@
  *   1. INTERVIEWOS_API_URL environment variable
  *   2. desktop-config.json in the Electron user data directory
  *   3. desktop-config.json next to the app (desktop/ during dev)
- *   4. https://interviewos.adarshsingh.in (live Render demo)
+ *   4. https://interviewos-backend-uk7p.onrender.com (live Render backend)
  *
- * The default is the live demo so the packaged app works out of the box
- * with no local backend. Local development still overrides it with the
- * env var or a desktop-config.json pointing at http://localhost:8000.
+ * The default is the live backend so the packaged app works out of the
+ * box with no local backend. Do NOT point the default at the Vercel
+ * frontend (interviewos.adarshsingh.in): it serves the SPA, so login
+ * POSTs to it fail with 405. Local development still overrides the
+ * URL with the env var or a desktop-config.json pointing at
+ * http://localhost:8000.
  *
  * Note: the web frontend bakes VITE_API_URL / VITE_WS_URL in at build
- * time, so the value resolved here is passed to the renderer through the
- * preload bridge (window.interviewos.config). The operator should rebuild
- * the frontend with a matching VITE_API_URL, or use the bridge value once
- * the frontend reads it. See desktop/README.md.
+ * time, so the value resolved here is passed to the renderer through
+ * the preload bridge (window.interviewos.config) — and the frontend
+ * reads that bridge value first (see frontend/src/config.ts), so the
+ * backend is switchable without a rebuild.
  */
 
 const fs = require('fs');
 const path = require('path');
 const { loadSettings } = require('./settings');
 
-const DEFAULT_API_URL = 'https://interviewos.adarshsingh.in';
+const DEFAULT_API_URL = 'https://interviewos-backend-uk7p.onrender.com';
 const DEV_UI_URL = 'http://localhost:5173';
 
 function resolveApiUrl(app) {
